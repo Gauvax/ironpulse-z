@@ -156,14 +156,14 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="./src/audio.js?v=7.0"></script>
-  <script src="./src/data.js?v=7.0"></script>
+  <script src="./src/data.js?v=7.2"></script>
   <script src="./src/storage.js?v=7.0"></script>
   <script src="./src/rpg.js?v=7.0"></script>
   <script src="./src/hero3d.js?v=7.0"></script>
   <script src="./src/aiCoach.js?v=7.0"></script>
   <script src="./src/hardware.js?v=7.0"></script>
   <script src="./src/charts.js?v=7.0"></script>
-  <script src="./src/app.js?v=7.0"></script>
+  <script src="./src/app.js?v=7.2"></script>
 
   <script>
     window.__hero3d_mode = false;
@@ -427,10 +427,11 @@
       var firstChild = mainEl.firstElementChild;
       var tourOuterHtml = (firstChild && firstChild.innerHTML && firstChild.innerHTML.indexOf('closeGuidedTour') !== -1) ? firstChild.outerHTML : '';
 
-      var heroName = (state.profile && state.profile.name ? state.profile.name : 'MEHDI').toUpperCase();
-      var cpVal = (hero.combatPower ? hero.combatPower : '6,593');
-      var goldVal = (typeof state.rpg.gold === 'number' ? state.rpg.gold : 1005);
-      var streakDays = (state.streakDays || 14);
+      var heroName = (state.profile && state.profile.name && state.profile.name.trim()) ? state.profile.name.trim().toUpperCase() : 'ATHLÈTE';
+      var heroLevel = (typeof hero.level === 'number' ? hero.level : 1);
+      var cpVal = (hero.combatPower ? hero.combatPower : '0');
+      var goldVal = (typeof hero.gold === 'number' ? hero.gold : (state.rpg && typeof state.rpg.gold === 'number' ? state.rpg.gold : 0));
+      var streakDays = (typeof hero.streakDays === 'number' ? hero.streakDays : (state.history ? state.history.length : 0));
 
       var html = tourOuterHtml + '<div class="space-y-2 pb-2 animate-fade-in">' +
         '<!-- TOP HUD COMPACT (IMAGE 2) -->' +
@@ -443,7 +444,7 @@
         '      </div>' +
         '      <div class="leading-tight">' +
         '        <div class="text-xs sm:text-sm font-black text-white tracking-wide truncate max-w-[85px]">' + heroName + '</div>' +
-        '        <span class="inline-block px-1.5 py-0.5 rounded bg-slate-800 text-[10px] sm:text-[10.5px] font-mono font-extrabold text-cyan-300 border border-slate-700">LV. ' + (hero.level || 12) + '</span>' +
+        '        <span class="inline-block px-1.5 py-0.5 rounded bg-slate-800 text-[10px] sm:text-[10.5px] font-mono font-extrabold text-cyan-300 border border-slate-700">LV. ' + heroLevel + '</span>' +
         '      </div>' +
         '    </div>' +
         '    <!-- Centre : Brand ALTHER FIT + CP Pill -->' +
@@ -509,9 +510,9 @@
         '<div class="dungeon-combat-card rounded-2xl p-2.5 sm:p-3 flex flex-col gap-2 w-full box-border">' +
         '  <div class="flex items-center justify-between gap-2 min-w-0">' +
         '    <div class="min-w-0 flex-1">' +
-        '      <div class="text-[11.5px] sm:text-xs font-black uppercase tracking-wider text-white font-mono leading-tight truncate">' + 'L’ÉPREUVE DU JOUR • ÉVEIL DU GÉANT' + '</div>' +
+        '      <div class="text-[11.5px] sm:text-xs font-black uppercase tracking-wider text-white font-mono leading-tight truncate">' + ((nextSession && nextSession.name) ? nextSession.name.toUpperCase() : 'ÉVEIL DU GÉANT') + '</div>' +
         '      <div class="text-[10px] font-bold text-amber-300 mt-0.5 flex items-center gap-1.5 flex-wrap">' +
-        '        <span>' + 'NIVEAU RECOMMANDÉ 11+' + '</span>' +
+        '        <span>' + ((activeProg && activeProg.name) ? activeProg.name : 'Campagne Active') + '</span>' +
         '        <span class="text-slate-500">•</span>' +
         '        <button onclick="IronPulse.App.openCreateGuildModal()" class="text-cyan-300 underline font-semibold">Club & Escouades</button>' +
         '      </div>' +
@@ -941,7 +942,7 @@
         };
       }
 
-      var tourTabs = ['home', 'rpg', 'workout', 'programs', 'exercises', 'progress'];
+      var tourTabs = ['home', 'rpg', 'workout', 'programs', 'progress'];
       window.__tour_step = 0;
 
       if (app.startGuidedTour) {
@@ -1027,14 +1028,13 @@
           if ('caches' in window) {
             caches.keys().then(function(keys) {
               keys.forEach(function(k) {
-                if (k !== 'alther-fit-v7.1-airfocus-sfx') caches.delete(k);
+                if (k !== 'alther-fit-v7.2-onboarding-perso') caches.delete(k);
               });
             }).catch(function(){});
           }
           var st = window.IronPulse.Storage.getState();
           if (st) {
-            if (st.profile) st.profile.onboardingCompleted = true;
-            if (st.rpg && st.rpg.appearance) st.rpg.appearance.visualMode = '2d';
+            if (st.rpg && st.rpg.appearance && !st.rpg.appearance.visualMode) st.rpg.appearance.visualMode = '2d';
             window.IronPulse.Storage.saveState();
           }
         } catch(e){}
@@ -1044,7 +1044,7 @@
         setTimeout(renderAirFocusHomeScreen, 30);
         dismissSplash();
         if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-          navigator.serviceWorker.register('./sw.js?v=7.1').then(function(reg) {
+          navigator.serviceWorker.register('./sw.js?v=7.2').then(function(reg) {
             if (reg && reg.update) reg.update();
           }).catch(function(){});
         }

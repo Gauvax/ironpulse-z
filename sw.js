@@ -1,11 +1,11 @@
-// ALTHER FIT — Service Worker PWA (Cache Hors-Ligne & Rechargement Dynamique v7.1)
-const CACHE_NAME = 'alther-fit-v7.1-airfocus-sfx';
+// ALTHER FIT — Service Worker PWA (Cache Hors-Ligne & Rechargement Dynamique v7.2)
+const CACHE_NAME = 'alther-fit-v7.2-onboarding-perso';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './src/styles.css?v=7.0',
-  './src/data.js?v=7.0',
+  './src/data.js?v=7.2',
   './src/storage.js?v=7.0',
   './src/rpg.js?v=7.0',
   './src/hero3d.js?v=7.0',
@@ -13,7 +13,7 @@ const STATIC_ASSETS = [
   './src/hardware.js?v=7.0',
   './src/charts.js?v=7.0',
   './src/aiCoach.js?v=7.0',
-  './src/app.js?v=7.0',
+  './src/app.js?v=7.2',
   './src/icon.svg?v=7.0',
   './src/assets/hero-anime-original.svg',
   './src/assets/hero-anime-original.png',

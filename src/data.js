@@ -1183,7 +1183,8 @@ window.IronPulse = window.IronPulse || {};
   };
 
   const INITIAL_PROFILE = {
-    name: 'Mehdi',
+    name: '',
+    userPersona: 'hypertrophy',
     gender: 'male',
     age: 25,
     heightCm: 182,

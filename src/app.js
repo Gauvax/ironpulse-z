@@ -4161,109 +4161,191 @@ window.IronPulse = window.IronPulse || {};
   // ============================================================================
   // TUTORIEL INTERACTIF, VISITE GUIDÉE & QUESTIONNAIRE PREMIÈRE UTILISATION
   // ============================================================================
-  const TUTORIAL_SLIDES = [
+  const USER_ONBOARDING_PROFILES = [
     {
-      badge: 'Module 1 / 5 · QG du Héros & Modèle 3D',
-      icon: '👑',
-      title: 'Votre Guerrier 3D Cel-Shading à 360°',
-      subtitle: 'Chaque kilo soulevé dans la vraie vie renforce votre avatar dans l\'univers Aura Pulse.',
-      bullets: [
-        '🎯 **Scène 3D interactive** : Faites pivoter votre guerrier à 360° à la souris ou au doigt et testez ses mouvements.',
-        '📊 **4 Attributs RPG réels** : Force (STR), Endurance (END), Vitesse/Constance (VIT) et Volonté/Intensité (VOL) calculés sur vos vraies séries.',
-        '👑 **Reliques & Titres** : Débloquez des artefacts passifs (+5% à +8% XP) en battant des records.'
-      ],
-      highlightTab: 'home'
+      id: 'beginner',
+      icon: '🌱',
+      title: 'Découverte & Bases',
+      subtitle: '3 j/sem · Repos 75s · Technique sûre',
+      level: 'beginner',
+      goal: 'fitness',
+      weeklyTarget: 3,
+      availableEquipment: 'bodyweight-db',
+      defaultRestSeconds: 75,
+      heroClass: 'paladin',
+      auraStyle: 'azure',
+      morphology: 'athletic-vtaper'
     },
     {
-      badge: 'Module 2 / 5 · Donjon en Direct & Tempo 3-1-1',
-      icon: '⚔️',
-      title: 'Hologramme 3D Synchronisé & Métronome Biomécanique',
-      subtitle: 'Pendant votre séance, votre avatar exécute exactement le même exercice que vous en temps réel.',
-      bullets: [
-        '⏱️ **Métronome de Tempo (3-1-1 / 2-0-1 / 4-2-1)** : Suivez la jauge lumineuse (3s Descente Excentrique · 1s Pause · 1s Poussée Explosif) pour un recrutement musculaire maximal.',
-        '💥 **Surcharge d\'Aura Cinétique & Audio** : Chaque série cochée (`✓`) déclenche un flash d\'aura lumineuse et lance automatiquement le minuteur de repos.',
-        '⚡ **Mémoire de charge** : Vos poids et répétitions de la séance précédente sont pré-remplis automatiquement.'
-      ],
-      highlightTab: 'workout'
+      id: 'hypertrophy',
+      icon: '💪',
+      title: 'Hypertrophie & Physique',
+      subtitle: '4 j/sem · Repos 90s · Volume ciblé',
+      level: 'intermediate',
+      goal: 'hypertrophy',
+      weeklyTarget: 4,
+      availableEquipment: 'full-gym',
+      defaultRestSeconds: 90,
+      heroClass: 'berserker',
+      auraStyle: 'gold',
+      morphology: 'athletic-vtaper'
     },
     {
-      badge: 'Module 3 / 5 · Campagnes & Grimoire 3D',
-      icon: '📜',
-      title: '4 Programmes Scientifiques & 25 Exercices Modélisés',
-      subtitle: 'Du Full Body Débutant au Push/Pull/Legs 6J, ou créez vos propres séances sur mesure.',
-      bullets: [
-        '📜 **Campagnes adaptées** : Choisissez un programme structuré ou créez vos propres routines dans l\'onglet *Mes Séances*.',
-        '📘 **Grimoire de 25 Exercices** : Filtrez par muscle ou matériel. Cliquez sur un exercice pour voir la **démonstration 3D interactive** + les consignes de sécurité.',
-        '➕ **Exercices personnalisés** : Ajoutez librement vos propres mouvements au répertoire.'
-      ],
-      highlightTab: 'programs'
+      id: 'strength',
+      icon: '🔥',
+      title: 'Force Pure & Records',
+      subtitle: '4 j/sem · Repos 150s · Charges 1RM',
+      level: 'advanced',
+      goal: 'strength',
+      weeklyTarget: 4,
+      availableEquipment: 'full-gym',
+      defaultRestSeconds: 150,
+      heroClass: 'titan',
+      auraStyle: 'crimson',
+      morphology: 'titan-heavy'
     },
     {
-      badge: 'Module 4 / 5 · Boss de Donjon 1RM & Guilde',
-      icon: '🐉',
-      title: 'Terrassez les 4 Boss Mythiques & Défiez la Guilde',
-      subtitle: 'Vos records de force maximale théorique (formule d\'Epley 1RM) font tomber les Boss de Donjon.',
-      bullets: [
-        '🐉 **4 Boss 1RM** : Cerbère d\'Acier (Développé Couché ≥ 80 kg), Golem Titan (Squat ≥ 110 kg), Wyverne Abyssale (Soulevé de Terre ≥ 140 kg), Commandant de l\'Éclipse (Militaire ≥ 55 kg).',
-        '🛡️ **Défis de Guilde** : Affrontez des chasseurs rivaux sur 7 jours (volume, séries, régularité) pour gagner +250 à +350 XP bonus.',
-        '🎨 **Studio Striker Cinétique** : Personnalisez librement la morphologie, les coiffures, les tenues techwear et équipements de force pro.'
-      ],
-      highlightTab: 'rpg'
-    },
-    {
-      badge: 'Module 5 / 5 · Oracle IA Prudent & Graphiques SVG',
-      icon: '🔮',
-      title: 'Coach IA Biomécanique & Courbes de Progression',
-      subtitle: 'Une intelligence artificielle qui analyse votre âge, taille, poids, IMC, RPE et surcharge progressive.',
-      bullets: [
-        '🧠 **Bilan Automatique Prudent** : Détecte la stagnation, la fatigue excessive (RPE ≥ 9) ou la marge de progression (+2,5 kg) et ajuste vos prochaines charges.',
-        '💬 **Chat Coach IA (Hors-ligne + Gemini)** : Posez n\'importe quelle question technique ou de récupération ; fonctionne 100% hors-ligne ou avec clé API Gemini.',
-        '📈 **Graphiques SVG** : Visualisez votre 1RM, votre charge max et votre tonnage séance après séance.'
-      ],
-      highlightTab: 'progress'
+      id: 'home',
+      icon: '🏠',
+      title: 'Maison & Autonomie',
+      subtitle: '3 j/sem · Repos 60s · Home Gym',
+      level: 'beginner',
+      goal: 'fatloss',
+      weeklyTarget: 3,
+      availableEquipment: 'home-gym',
+      defaultRestSeconds: 60,
+      heroClass: 'monarch',
+      auraStyle: 'shadow-monarch',
+      morphology: 'agile-shredded'
     }
   ];
 
-  const GUIDED_TOUR_STEPS = [
-    {
-      tab: 'home',
-      title: '1/6 · QG du Héros & Avatar 3D',
-      desc: 'Voici votre tableau de bord principal : faites tourner votre Guerrier 3D, consultez vos 4 attributs RPG (STR, END, VIT, VOL), votre quête prioritaire du jour et l\'avis rapide de l\'Oracle IA.'
-    },
-    {
-      tab: 'rpg',
-      title: '2/6 · Guilde, Studio 3D & Boss de Donjon',
-      desc: 'Explorez les 5 sous-onglets ici : Statut RPG, Studio 3D (morphologies & coiffures), Donjons (les 4 Boss liés à vos 1RM), Reliques et Défis de Guilde entre amis.'
-    },
-    {
-      tab: 'workout',
-      title: '3/6 · Donjon d\'Entraînement & Métronome 3-1-1',
-      desc: 'Lancez une séance pour voir votre Guerrier 3D reproduire l\'exercice en direct avec le Métronome de Tempo (3s Descente · 1s Pause · 1s Poussée). Cochez une série pour déclencher la Surcharge d\'Aura !'
-    },
-    {
-      tab: 'programs',
-      title: '4/6 · Campagnes & Séances sur mesure',
-      desc: 'Votre programme recommandé par le questionnaire est activé ici. Vous pouvez lancer n\'importe quelle journée d\'entraînement en 1 clic ou créer vos séances personnalisées.'
-    },
-    {
-      tab: 'exercises',
-      title: '5/6 · Grimoire des 25 Exercices 3D',
-      desc: 'Recherchez un mouvement par groupe musculaire ou équipement. Cliquez sur une fiche pour inspecter le modèle 3D en mouvement et les conseils de posture.'
-    },
-    {
-      tab: 'progress',
-      title: '6/6 · Oracle IA & Courbes SVG',
-      desc: 'Suivez vos courbes de 1RM et de tonnage, consultez les recommandations prudentes basées sur votre profil (âge, taille, poids, RPE) et discutez avec le Coach IA.'
-    }
-  ];
+  function getPersonalizedTutorialSlides(profile, hero, recProg) {
+    const p = profile || {};
+    const name = (p.name && p.name.trim()) ? p.name.trim() : 'Athlète';
+    const persona = USER_ONBOARDING_PROFILES.find((u) => u.id === p.userPersona) || USER_ONBOARDING_PROFILES[1];
+    const progName = recProg && recProg.name ? recProg.name : 'Programme Adaptatif';
+    const restSec = Number(p.defaultRestSeconds) || persona.defaultRestSeconds || 90;
+    const equipLabels = {
+      'full-gym': 'Salle complète',
+      'home-gym': 'Home Gym (barre & haltères)',
+      'bodyweight-db': 'Haltères & poids du corps'
+    };
+    const equipLabel = equipLabels[p.availableEquipment || persona.availableEquipment] || 'Salle complète';
+    const className = hero && hero.classObj ? hero.classObj.name : 'Athlète Force Pure';
+
+    return [
+      {
+        badge: `Module 1 / 5 · Profil ${persona.title}`,
+        icon: '👑',
+        title: `${name}, votre Avatar Manga & 6 Cadrans Réels`,
+        subtitle: `Classe active : ${className} — chaque kilo soulevé alimente votre progression.`,
+        bullets: [
+          `🎯 **Vue 2D & Studio 3D** : Basculez entre votre athlète plein pied et la modélisation 3D à 360° des mouvements.`,
+          `📊 **6 Cadrans Biométriques (STR, VIT, PWR, END, AGI, INT)** : Calculés en direct sur vos séries, votre régularité et votre technique.`,
+          `🛡️ **Équipements & Reliques** : Débloquez des bonus passifs d’XP en franchissant vos paliers de force.`
+        ],
+        highlightTab: 'home'
+      },
+      {
+        badge: `Module 2 / 5 · Repos calibré à ${restSec}s`,
+        icon: '⚔️',
+        title: 'Séance Active, Métronome 3-1-1 & Impact Frames',
+        subtitle: `Rythme réglé sur ${restSec}s de repos entre vos séries pour l’objectif ${persona.title}.`,
+        bullets: [
+          `⏱️ **Métronome Biomécanique 3-1-1** : Suivez les signaux sonores Web Audio (3s descente · 1s pause · 1s poussée explosive).`,
+          `💥 **Impact Frames & Aura Cinétique** : Chaque série lourde validée déclenche un flash manga, une vibration haptique et lance votre chrono de ${restSec}s.`,
+          `⚡ **Mémoire de charge** : Vos poids et répétitions précédents sont pré-remplis automatiquement.`
+        ],
+        highlightTab: 'workout'
+      },
+      {
+        badge: `Module 3 / 5 · ${equipLabel}`,
+        icon: '📜',
+        title: `Campagne Assignée : ${progName}`,
+        subtitle: `Séances adaptées à votre matériel (${equipLabel}) et ${p.weeklyTarget || persona.weeklyTarget} séances/semaine.`,
+        bullets: [
+          `📜 **Programme prêt dès aujourd’hui** : Lancez la prochaine séance de « ${progName} » en 1 clic depuis l’accueil.`,
+          `📘 **Catalogue d’exercices 3D** : Inspectez chaque mouvement sous tous les angles (Face, Profil, Dos, 360°) avec consignes de posture.`,
+          `⚖️ **Outils tactiques intégrés** : Calculateur de disques olympiques, radar de récupération 48h et carte de victoire partageable.`
+        ],
+        highlightTab: 'programs'
+      },
+      {
+        badge: 'Module 4 / 5 · Boss 1RM & Guildes',
+        icon: '🐉',
+        title: 'Terrassez les 4 Boss Mythiques & Défiez vos Amis',
+        subtitle: 'Vos records 1RM théoriques (Brzycki / Epley) font tomber les Boss de Donjon.',
+        bullets: [
+          `🐉 **4 Boss liés à vos vrais records** : Développé Couché, Squat, Soulevé de Terre et Développé Militaire.`,
+          `🛡️ **Clubs & Escouades** : Créez un Dojo avec code ami et lancez des défis hebdomadaires.`,
+          `🎨 **Studio Personnalisation** : Ajustez à tout moment tenue, coupe, aura et morphologie cible.`
+        ],
+        highlightTab: 'rpg'
+      },
+      {
+        badge: 'Module 5 / 5 · Hors-Ligne & Sauvegarde JSON',
+        icon: '🔮',
+        title: 'Oracle IA Biomécanique & Zéro Perte de Données',
+        subtitle: 'Fonctionne hors-ligne en salle de sport avec sauvegarde portable en 1 clic.',
+        bullets: [
+          `🧠 **Oracle IA & Courbes SVG** : Détecte la stagnation, la fatigue (RPE ≥ 9) et propose vos hausses de charge (+2,5 kg).`,
+          `💾 **Sauvegarde JSON portable** : Exportez ou restaurez votre profil complet (${name}) à tout instant depuis l’onglet Guildes ou la première connexion.`,
+          `📶 **Mode PWA Hors-Ligne** : Tous les écrans et effets sonores restent actifs même sans réseau.`
+        ],
+        highlightTab: 'progress'
+      }
+    ];
+  }
+
+  function getPersonalizedGuidedTourSteps(profile, recProg) {
+    const p = profile || {};
+    const name = (p.name && p.name.trim()) ? p.name.trim() : 'Athlète';
+    const persona = USER_ONBOARDING_PROFILES.find((u) => u.id === p.userPersona) || USER_ONBOARDING_PROFILES[1];
+    const progName = recProg && recProg.name ? recProg.name : 'votre campagne';
+    const restSec = Number(p.defaultRestSeconds) || persona.defaultRestSeconds || 90;
+
+    return [
+      {
+        tab: 'home',
+        title: `1/5 · QG de ${name} (${persona.title})`,
+        desc: `Votre accueil Air & Focus affiche vos 6 cadrans biométriques, votre avatar et votre séance prioritaire issue de « ${progName} ».`
+      },
+      {
+        tab: 'rpg',
+        title: '2/5 · Guildes, Studio & Boss 1RM',
+        desc: 'Retrouvez ici votre statut RPG, les Boss de Donjon indexés sur vos records 1RM, vos équipements et l’export/import JSON de sauvegarde.'
+      },
+      {
+        tab: 'workout',
+        title: `3/5 · Séance Active & Repos ${restSec}s`,
+        desc: `Cochez une série pour déclencher l’Impact Frame manga, le son Web Audio et le minuteur automatique réglé sur ${restSec}s.`
+      },
+      {
+        tab: 'programs',
+        title: `4/5 · Campagnes (${progName})`,
+        desc: `Votre programme recommandé pour ${p.weeklyTarget || persona.weeklyTarget} séances/semaine est prêt ici, avec accès au catalogue 3D des exercices.`
+      },
+      {
+        tab: 'progress',
+        title: '5/5 · Oracle IA & Courbes de Tonnage',
+        desc: `Consultez vos courbes 1RM/tonnage et les recommandations prudentes de l’Oracle IA adaptées à votre profil (${name}).`
+      }
+    ];
+  }
 
   function renderGuidedTourBanner() {
     if (!ui.guidedTourActive) return '';
-    const stepIdx = Math.max(0, Math.min(GUIDED_TOUR_STEPS.length - 1, ui.guidedTourStep || 0));
-    const step = GUIDED_TOUR_STEPS[stepIdx];
+    const state = ns.Storage.getState();
+    const profile = state.profile || {};
+    const recProgId = profile.activeProgramId || recommendProgramForProfile(profile);
+    const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === recProgId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+    const tourSteps = getPersonalizedGuidedTourSteps(profile, recProg);
+    const stepIdx = Math.max(0, Math.min(tourSteps.length - 1, ui.guidedTourStep || 0));
+    const step = tourSteps[stepIdx];
 
     return `
-      <div class="mb-3.5 rounded-2xl p-3.5 border-2 border-amber-400/60 bg-gradient-to-r from-amber-950/70 via-[#151C28] to-emerald-950/60 shadow-xl animate-slide-up">
+      <div class="mb-3.5 rounded-2xl p-3.5 border-2 border-amber-400/60 bg-gradient-to-r from-amber-950/70 via-[#151C28] to-emerald-950/60 shadow-xl animate-fade-in">
         <div class="flex items-center justify-between gap-2 mb-1.5">
           <div class="flex items-center gap-1.5">
             <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">🧭 Visite Guidée</span>
@@ -4279,7 +4361,7 @@ window.IronPulse = window.IronPulse || {};
         <p class="text-[11px] text-slate-200 leading-relaxed mb-2.5">${escapeHtml(step.desc)}</p>
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1">
-            ${GUIDED_TOUR_STEPS.map(
+            ${tourSteps.map(
               (_, i) => `
               <span class="h-1.5 rounded-full transition-all ${
                 i === stepIdx ? 'w-5 bg-amber-400' : 'w-1.5 bg-slate-700'
@@ -4294,7 +4376,7 @@ window.IronPulse = window.IronPulse || {};
                 : ''
             }
             ${
-              stepIdx < GUIDED_TOUR_STEPS.length - 1
+              stepIdx < tourSteps.length - 1
                 ? `<button onclick="IronPulse.App.nextGuidedTourStep()" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-[11px] font-black text-slate-950 shadow">Suivant ▶</button>`
                 : `<button onclick="IronPulse.App.closeGuidedTour()" class="px-3 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[11px] font-black text-slate-950 shadow">✓ Terminer la visite</button>`
             }
@@ -4363,21 +4445,44 @@ window.IronPulse = window.IronPulse || {};
     // ÉTAPE 1 : QUESTIONNAIRE BIOMÉTRIQUE (PSEUDO, ÂGE, TAILLE, POIDS + IMC)
     // -------------------------------------------------------------------------
     if (step === 1) {
+      const currentPersona = profile.userPersona || 'hypertrophy';
       stepContentHtml = `
         <div class="space-y-3.5">
           <div class="p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-slate-900 border border-amber-500/30">
-            <div class="text-[10px] font-black uppercase tracking-widest text-amber-300">⚡ Bienvenue dans IronPulse Z — Première Utilisation</div>
-            <h3 class="text-sm font-black text-white mt-0.5">Étape 1/5 : Calibration Biométrique Tactique</h3>
+            <div class="text-[10px] font-black uppercase tracking-widest text-amber-300">⚡ Bienvenue dans IronPulse Z — Première Connexion</div>
+            <h3 class="text-sm font-black text-white mt-0.5">Étape 1/5 : Profil Utilisateur & Biométrie</h3>
             <p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-              Renseignez votre âge, votre taille et votre poids pour calibrer le moteur biomécanique, vos besoins énergétiques et l'Oracle IA.
+              Choisissez votre profil de départ en 1 clic puis ajustez vos mensurations pour calibrer l’entraînement, le tutoriel et les charges.
             </p>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-200 mb-1">Votre Prénom ou Pseudo de Striker</label>
+            <label class="block text-xs font-bold text-slate-200 mb-1.5">Profil rapide de départ (calibrage auto)</label>
+            <div class="grid grid-cols-2 gap-2">
+              ${USER_ONBOARDING_PROFILES.map((pers) => {
+                const active = currentPersona === pers.id;
+                return `
+                  <button
+                    onclick="IronPulse.App.applyOnboardingPersona('${pers.id}')"
+                    class="p-2.5 rounded-xl border text-left transition ${
+                      active
+                        ? 'bg-cyan-500/20 border-cyan-400 text-white shadow'
+                        : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700'
+                    }"
+                  >
+                    <div class="text-xs font-black ${active ? 'text-cyan-300' : 'text-white'}">${pers.icon} ${escapeHtml(pers.title)}</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5 leading-tight">${escapeHtml(pers.subtitle)}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-200 mb-1">Votre Prénom ou Pseudo d’Athlète</label>
             <input
               type="text"
-              placeholder="Ex: Alex, Ren, Kaelen..."
+              placeholder="Ex: Lucas, Sarah, Mehdi..."
               value="${escapeHtml(profile.name)}"
               oninput="IronPulse.App.updateOnboardingField('name', this.value)"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white outline-none focus:border-amber-400"
@@ -4424,6 +4529,23 @@ window.IronPulse = window.IronPulse || {};
           <!-- Analyse Tactique Instantanée -->
           <div id="onb-scouter-card" class="rounded-2xl p-3.5 bg-slate-950/90 border border-emerald-500/30 space-y-2">
             ${renderOnboardingScouterCardHTML(bio)}
+          </div>
+
+          <!-- Accès rapide compte existant -->
+          <div class="rounded-xl p-2.5 bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Déjà un compte ?</span>
+            <div class="flex items-center gap-1.5">
+              <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[10px] font-black transition">
+                📥 Importer (.json)
+                <input type="file" accept=".json" class="hidden" onchange="IronPulse.App.onImportBackupFile(event)" />
+              </label>
+              <button
+                onclick="IronPulse.App.loadMehdiProfile()"
+                class="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-[10px] font-black transition"
+              >
+                👾 Profil Mehdi
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -4858,22 +4980,27 @@ window.IronPulse = window.IronPulse || {};
     // ÉTAPE 4 : TUTORIEL INTERACTIF DES FONCTIONNALITÉS (5 SLIDES ILLUSTRÉES)
     // -------------------------------------------------------------------------
     else if (step === 4) {
-      const slideIdx = Math.max(0, Math.min(TUTORIAL_SLIDES.length - 1, ui.tutorialSlideIdx || 0));
-      const slide = TUTORIAL_SLIDES[slideIdx];
+      const personaObj = USER_ONBOARDING_PROFILES.find((u) => u.id === profile.userPersona) || USER_ONBOARDING_PROFILES[1];
+      const slides = getPersonalizedTutorialSlides(profile, hero, recProg);
+      const slideIdx = Math.max(0, Math.min(slides.length - 1, ui.tutorialSlideIdx || 0));
+      const slide = slides[slideIdx];
 
       stepContentHtml = `
         <div class="space-y-3.5">
           <div class="p-3 rounded-2xl bg-gradient-to-r from-indigo-500/20 via-emerald-500/10 to-slate-900 border border-indigo-500/30">
-            <div class="text-[10px] font-black uppercase tracking-widest text-indigo-300">🎓 Guide Officiel des Fonctionnalités</div>
-            <h3 class="text-sm font-black text-white mt-0.5">Étape 4/5 : Comment fonctionne IronPulse Z</h3>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[10px] font-black uppercase tracking-widest text-indigo-300">🎓 Tutoriel Personnalisé</div>
+              <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[9px] font-black">${personaObj.icon} ${escapeHtml(personaObj.title)}</span>
+            </div>
+            <h3 class="text-sm font-black text-white mt-0.5">Étape 4/5 : Guide adapté pour ${escapeHtml(profile.name || 'Athlète')}</h3>
             <p class="text-[11px] text-slate-300 mt-0.5">
-              Parcourez les 5 piliers de l'application avant de lancer votre aventure.
+              Parcourez les 5 modules configurés pour votre objectif et votre matériel.
             </p>
           </div>
 
           <!-- Sélecteur rapide des 5 modules du tutoriel -->
           <div class="grid grid-cols-5 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
-            ${TUTORIAL_SLIDES.map((s, idx) => {
+            ${slides.map((s, idx) => {
               const active = idx === slideIdx;
               return `
                 <button
@@ -4927,12 +5054,12 @@ window.IronPulse = window.IronPulse || {};
               >
                 ◀ Module précédent
               </button>
-              <span class="text-[11px] font-bold text-slate-400">${slideIdx + 1} / ${TUTORIAL_SLIDES.length}</span>
+              <span class="text-[11px] font-bold text-slate-400">${slideIdx + 1} / ${slides.length}</span>
               <button
-                onclick="IronPulse.App.setTutorialSlide(${Math.min(TUTORIAL_SLIDES.length - 1, slideIdx + 1)})"
-                ${slideIdx === TUTORIAL_SLIDES.length - 1 ? 'disabled' : ''}
+                onclick="IronPulse.App.setTutorialSlide(${Math.min(slides.length - 1, slideIdx + 1)})"
+                ${slideIdx === slides.length - 1 ? 'disabled' : ''}
                 class="px-3 py-1.5 rounded-xl text-xs font-black border ${
-                  slideIdx === TUTORIAL_SLIDES.length - 1
+                  slideIdx === slides.length - 1
                     ? 'border-slate-800 text-slate-600 cursor-not-allowed'
                     : 'border-amber-400/50 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
                 }"
@@ -5361,7 +5488,36 @@ window.IronPulse = window.IronPulse || {};
     },
 
     setTutorialSlide(idx) {
-      ui.tutorialSlideIdx = Math.max(0, Math.min(TUTORIAL_SLIDES.length - 1, Number(idx) || 0));
+      const state = ns.Storage.getState();
+      const hero = ns.RPG ? ns.RPG.getHeroProfile() : null;
+      const recProgId = recommendProgramForProfile(state.profile || {});
+      const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === recProgId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+      const slides = getPersonalizedTutorialSlides(state.profile, hero, recProg);
+      ui.tutorialSlideIdx = Math.max(0, Math.min(slides.length - 1, Number(idx) || 0));
+      render();
+    },
+
+    applyOnboardingPersona(personaId) {
+      const persona = USER_ONBOARDING_PROFILES.find((u) => u.id === personaId);
+      if (!persona) return;
+      const state = ns.Storage.getState();
+      state.profile.userPersona = persona.id;
+      state.profile.level = persona.level;
+      state.profile.goal = persona.goal;
+      state.profile.weeklyTarget = persona.weeklyTarget;
+      state.profile.availableEquipment = persona.availableEquipment;
+      state.profile.defaultRestSeconds = persona.defaultRestSeconds;
+      state.profile.activeProgramId = recommendProgramForProfile(state.profile);
+      state.profile.targetMorphology = persona.morphology;
+      if (ns.RPG && ns.RPG.ensureRpgState) {
+        ns.RPG.ensureRpgState(state);
+        state.rpg.heroClass = persona.heroClass;
+        state.rpg.appearance = state.rpg.appearance || {};
+        state.rpg.appearance.auraStyle = persona.auraStyle;
+        state.rpg.appearance.morphology = persona.morphology;
+      }
+      ns.Storage.saveState();
+      if (ns.Audio && ns.Audio.playTap) ns.Audio.playTap();
       render();
     },
 
@@ -5409,8 +5565,16 @@ window.IronPulse = window.IronPulse || {};
 
     finishOnboarding(mode = 'guided') {
       const state = ns.Storage.getState();
+      if (!state.profile.name || !state.profile.name.trim()) {
+        state.profile.name = 'Athlète';
+      } else {
+        state.profile.name = state.profile.name.trim();
+      }
       state.profile.onboardingCompleted = true;
       state.profile.activeProgramId = recommendProgramForProfile(state.profile);
+
+      const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === state.profile.activeProgramId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+      const tourSteps = getPersonalizedGuidedTourSteps(state.profile, recProg);
 
       if (mode === 'fresh') {
         // Compte vierge Niveau 1 (première utilisation réelle sans historique de démo)
@@ -5418,6 +5582,8 @@ window.IronPulse = window.IronPulse || {};
         state.activeWorkout = null;
         if (state.rpg) {
           state.rpg.bonusXpEarned = 0;
+          state.rpg.goldBonus = 0;
+          state.rpg.streakDaysOverride = 0;
           state.rpg.equippedRelics = [];
           state.rpg.claimedChallengeIds = [];
         }
@@ -5427,42 +5593,58 @@ window.IronPulse = window.IronPulse || {};
       } else if (mode === 'guided') {
         ui.guidedTourActive = true;
         ui.guidedTourStep = 0;
-        ui.currentTab = GUIDED_TOUR_STEPS[0].tab;
+        ui.currentTab = tourSteps[0].tab;
       } else {
         ui.guidedTourActive = false;
       }
 
       ui.onboardingOpen = false;
       ns.Storage.saveState();
+      if (ns.Audio && ns.Audio.playLevelUp) {
+        ns.Audio.playLevelUp();
+      }
       if (ns.Hero3D && ns.Hero3D.triggerPowerBurst) {
         ns.Hero3D.triggerPowerBurst();
       }
+      showToast(`Bienvenue ${state.profile.name} ! Profil calibré.`, 'success');
       render();
     },
 
     startGuidedTour() {
+      const state = ns.Storage.getState();
+      const recProgId = state.profile.activeProgramId || recommendProgramForProfile(state.profile);
+      const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === recProgId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+      const tourSteps = getPersonalizedGuidedTourSteps(state.profile, recProg);
       ui.onboardingOpen = false;
       ui.guidedTourActive = true;
       ui.guidedTourStep = 0;
-      ui.currentTab = GUIDED_TOUR_STEPS[0].tab;
+      ui.currentTab = tourSteps[0].tab;
       render();
     },
 
     nextGuidedTourStep() {
+      const state = ns.Storage.getState();
+      const recProgId = state.profile.activeProgramId || recommendProgramForProfile(state.profile);
+      const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === recProgId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+      const tourSteps = getPersonalizedGuidedTourSteps(state.profile, recProg);
       const next = (ui.guidedTourStep || 0) + 1;
-      if (next >= GUIDED_TOUR_STEPS.length) {
+      if (next >= tourSteps.length) {
         ui.guidedTourActive = false;
       } else {
         ui.guidedTourStep = next;
-        ui.currentTab = GUIDED_TOUR_STEPS[next].tab;
+        ui.currentTab = tourSteps[next].tab;
       }
       render();
     },
 
     prevGuidedTourStep() {
+      const state = ns.Storage.getState();
+      const recProgId = state.profile.activeProgramId || recommendProgramForProfile(state.profile);
+      const recProg = (ns.Data.PREDEFINED_PROGRAMS || []).find((p) => p.id === recProgId) || (ns.Data.PREDEFINED_PROGRAMS || [])[0];
+      const tourSteps = getPersonalizedGuidedTourSteps(state.profile, recProg);
       const prev = Math.max(0, (ui.guidedTourStep || 0) - 1);
       ui.guidedTourStep = prev;
-      ui.currentTab = GUIDED_TOUR_STEPS[prev].tab;
+      ui.currentTab = tourSteps[prev].tab;
       render();
     },
 
@@ -6384,6 +6566,10 @@ window.IronPulse = window.IronPulse || {};
           if (ns.Storage && ns.Storage.importIronPulseSecureBackup) {
             const res = await ns.Storage.importIronPulseSecureBackup(content);
             if (res.success) {
+              const st = ns.Storage.getState();
+              if (st && st.profile) st.profile.onboardingCompleted = true;
+              ui.onboardingOpen = false;
+              ns.Storage.saveState();
               showToast(`Profil restauré : ${res.heroName} (Niv. ${res.level}).`, 'success');
               render();
             } else {
@@ -6432,6 +6618,10 @@ window.IronPulse = window.IronPulse || {};
           if (ns.Storage && ns.Storage.importBackupJSON) {
             const res = ns.Storage.importBackupJSON(content);
             if (res.success) {
+              const st = ns.Storage.getState();
+              if (st && st.profile) st.profile.onboardingCompleted = true;
+              ui.onboardingOpen = false;
+              ns.Storage.saveState();
               showToast(`Profil restauré : ${res.heroName} (Niv. ${res.level}, ${res.historyCount} séances).`, 'success');
               render();
             } else {

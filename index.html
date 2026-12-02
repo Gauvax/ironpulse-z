@@ -1027,7 +1027,7 @@
           if ('caches' in window) {
             caches.keys().then(function(keys) {
               keys.forEach(function(k) {
-                if (k !== 'alther-fit-v5.1-altr-clean') caches.delete(k);
+                if (k !== 'alther-fit-v7.1-airfocus-sfx') caches.delete(k);
               });
             }).catch(function(){});
           }
@@ -1044,7 +1044,7 @@
         setTimeout(renderAirFocusHomeScreen, 30);
         dismissSplash();
         if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-          navigator.serviceWorker.register('./sw.js?v=6.0').then(function(reg) {
+          navigator.serviceWorker.register('./sw.js?v=7.1').then(function(reg) {
             if (reg && reg.update) reg.update();
           }).catch(function(){});
         }

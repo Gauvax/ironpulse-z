@@ -46,28 +46,39 @@ window.IronPulse = window.IronPulse || {};
   let workoutElapsedInterval = null;
   let restCountdownInterval = null;
 
-  // Petit synthétiseur Web Audio pour le bip de fin de repos (sans fichier audio externe)
+  // Synthétiseur Web Audio unifié pour le bip de fin de repos (sans fuite AudioContext)
   function playTimerBeep() {
-    const state = ns.Storage.getState();
-    if (!state.profile.soundEnabled) return;
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.14);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.43);
-    } catch (e) {
-      // Ignorer si l'autoplay audio est bloqué
+    if (ns.Audio && ns.Audio.playRestDoneChime) {
+      ns.Audio.playRestDoneChime();
     }
+  }
+
+  // Toast visuel non bloquant en français
+  function showToast(message, tone) {
+    if (typeof document === 'undefined') return;
+    try {
+      const existing = document.getElementById('ipz-toast-banner');
+      if (existing && existing.parentNode) {
+        existing.parentNode.removeChild(existing);
+      }
+      const toast = document.createElement('div');
+      toast.id = 'ipz-toast-banner';
+      toast.className = 'ipz-toast-banner';
+      if (tone === 'error') {
+        toast.style.borderColor = 'rgba(244, 63, 94, 0.75)';
+        toast.style.color = '#FECDD3';
+      } else if (tone === 'success') {
+        toast.style.borderColor = 'rgba(16, 185, 129, 0.75)';
+        toast.style.color = '#A7F3D0';
+      }
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 3200);
+    } catch (e) {}
   }
 
   function formatDurationClock(seconds) {
@@ -5735,7 +5746,20 @@ window.IronPulse = window.IronPulse || {};
       ns.Storage.saveState();
 
       if (set.completed) {
-        if (ns.Hero3D) ns.Hero3D.triggerPowerBurst();
+        const isHeavySet = Number(set.weight) >= 80 || Number(set.rpe) >= 9;
+        if (ns.Hero3D && ns.Hero3D.triggerPowerBurst) {
+          ns.Hero3D.triggerPowerBurst();
+          if (isHeavySet && ns.Audio && ns.Audio.playImpactHeavy) {
+            ns.Audio.playImpactHeavy();
+          }
+        } else if (ns.Audio) {
+          if (isHeavySet && ns.Audio.playImpactHeavy) {
+            ns.Audio.playImpactHeavy();
+          } else if (ns.Audio.playKiBurst) {
+            ns.Audio.playKiBurst();
+            if (ns.Audio.triggerImpactFrame) ns.Audio.triggerImpactFrame('burst');
+          }
+        }
         const ex = ns.Storage.getExerciseById(exBlock.exerciseId);
         startRestTimer(set.restSeconds || exBlock.restSeconds || state.profile.defaultRestSeconds || 90, ex.name);
       }
@@ -6335,31 +6359,44 @@ window.IronPulse = window.IronPulse || {};
 
     exportBackup() {
       if (ns.Storage && ns.Storage.exportBackupJSON) {
-        ns.Storage.exportBackupJSON();
+        const res = ns.Storage.exportBackupJSON();
+        if (res && res.success) {
+          showToast(`Sauvegarde exportée (${res.historyCount} séances).`, 'success');
+        }
       }
     },
 
     exportIronPulseBackup() {
       if (ns.Storage && ns.Storage.exportIronPulseSecureBackup) {
         ns.Storage.exportIronPulseSecureBackup();
+        showToast('Sauvegarde chiffrée exportée.', 'success');
       }
     },
 
     importIronPulseFile(event) {
-      const file = event.target.files && event.target.files[0];
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async (e) => {
-        const content = e.target.result;
-        if (ns.Storage && ns.Storage.importIronPulseSecureBackup) {
-          const res = await ns.Storage.importIronPulseSecureBackup(content);
-          if (res.success) {
-            alert(`✓ Profil IronPulse de ${res.heroName} (Niv. ${res.level}) restauré avec intégrité validée !`);
-            render();
-          } else {
-            alert('⚠️ ' + (res.error || 'Erreur lors de la restauration.'));
+        try {
+          const content = e.target.result;
+          if (ns.Storage && ns.Storage.importIronPulseSecureBackup) {
+            const res = await ns.Storage.importIronPulseSecureBackup(content);
+            if (res.success) {
+              showToast(`Profil restauré : ${res.heroName} (Niv. ${res.level}).`, 'success');
+              render();
+            } else {
+              showToast(res.error || 'Erreur lors de la restauration.', 'error');
+            }
           }
+        } finally {
+          inputEl.value = '';
         }
+      };
+      reader.onerror = () => {
+        inputEl.value = '';
+        showToast('Impossible de lire le fichier sélectionné.', 'error');
       };
       reader.readAsText(file);
     },
@@ -6385,20 +6422,29 @@ window.IronPulse = window.IronPulse || {};
     },
 
     onImportBackupFile(event) {
-      const file = event.target.files && event.target.files[0];
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const content = e.target.result;
-        if (ns.Storage && ns.Storage.importBackupJSON) {
-          const res = ns.Storage.importBackupJSON(content);
-          if (res.success) {
-            alert('✓ Données du Chasseur restaurées avec succès !');
-            render();
-          } else {
-            alert('⚠️ ' + (res.error || 'Erreur lors de la lecture du fichier.'));
+        try {
+          const content = e.target.result;
+          if (ns.Storage && ns.Storage.importBackupJSON) {
+            const res = ns.Storage.importBackupJSON(content);
+            if (res.success) {
+              showToast(`Profil restauré : ${res.heroName} (Niv. ${res.level}, ${res.historyCount} séances).`, 'success');
+              render();
+            } else {
+              showToast(res.error || 'Erreur lors de la lecture du fichier.', 'error');
+            }
           }
+        } finally {
+          inputEl.value = '';
         }
+      };
+      reader.onerror = () => {
+        inputEl.value = '';
+        showToast('Impossible de lire le fichier de sauvegarde.', 'error');
       };
       reader.readAsText(file);
     },

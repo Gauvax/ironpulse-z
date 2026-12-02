@@ -1,5 +1,5 @@
-// ALTHER FIT — Service Worker PWA (Cache Hors-Ligne & Rechargement Dynamique v6.0)
-const CACHE_NAME = 'alther-fit-v7.0-pure-vector-studio';
+// ALTHER FIT — Service Worker PWA (Cache Hors-Ligne & Rechargement Dynamique v7.1)
+const CACHE_NAME = 'alther-fit-v7.1-airfocus-sfx';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,14 @@ const STATIC_ASSETS = [
   './src/app.js?v=7.0',
   './src/icon.svg?v=7.0',
   './src/assets/hero-anime-original.svg',
+  './src/assets/hero-anime-original.png',
+  './src/assets/hero-anime-clean.png',
+  './src/assets/models/hero-anime.glb',
   './src/assets/arena-bg.jpg',
+  './src/assets/boss-cerberus.jpg',
+  './src/assets/boss-golem.jpg',
+  './src/assets/boss-igris.jpg',
+  './src/assets/boss-wyvern.jpg',
   './avatar_gallery.html',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'

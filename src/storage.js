@@ -332,6 +332,30 @@ window.IronPulse = window.IronPulse || {};
     }
   }
 
+  // Normalise et fusionne un état importé avec la structure complète attendue
+  function normalizeState(rawData) {
+    const defaults = getDefaultState();
+    const mergedExercises = Array.isArray(rawData.exercises) && rawData.exercises.length
+      ? clone(rawData.exercises)
+      : defaults.exercises;
+    const existingIds = new Set(mergedExercises.map((e) => e && e.id).filter(Boolean));
+    (ns.Data.INITIAL_EXERCISES || []).forEach((initEx) => {
+      if (!existingIds.has(initEx.id)) {
+        mergedExercises.push(clone(initEx));
+      }
+    });
+
+    return {
+      profile: { ...defaults.profile, ...(rawData.profile || {}) },
+      exercises: mergedExercises,
+      customSessions: Array.isArray(rawData.customSessions) ? clone(rawData.customSessions) : defaults.customSessions,
+      history: Array.isArray(rawData.history) ? clone(rawData.history) : defaults.history,
+      activeWorkout: rawData.activeWorkout || null,
+      aiConversationHistory: Array.isArray(rawData.aiConversationHistory) ? clone(rawData.aiConversationHistory) : [],
+      rpg: rawData.rpg ? clone(rawData.rpg) : null
+    };
+  }
+
   // Exportation complète du profil et de l'historique sous forme de fichier JSON
   function exportBackupJSON() {
     const backupData = {
@@ -345,8 +369,9 @@ window.IronPulse = window.IronPulse || {};
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const safeDate = new Date().toISOString().slice(0, 10);
+    const fileName = `ironpulse-z-backup-${safeDate}.json`;
     a.href = url;
-    a.download = `ironpulse-z-backup-${safeDate}.json`;
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -354,27 +379,45 @@ window.IronPulse = window.IronPulse || {};
     if (ns.Audio && ns.Audio.playCoinGold) {
       ns.Audio.playCoinGold();
     }
-    return true;
+    return {
+      success: true,
+      fileName,
+      historyCount: Array.isArray(state.history) ? state.history.length : 0
+    };
   }
 
   // Importation et validation d'un fichier de sauvegarde JSON
   function importBackupJSON(jsonStr) {
     try {
+      if (typeof jsonStr !== 'string' || !jsonStr.trim()) {
+        throw new Error('Fichier de sauvegarde vide.');
+      }
+      if (jsonStr.length > 5 * 1024 * 1024) {
+        throw new Error('Fichier trop volumineux (limite 5 Mo).');
+      }
       const parsed = JSON.parse(jsonStr);
-      const data = parsed.payload || parsed;
-      if (!data || typeof data !== 'object') {
-        throw new Error('Format de sauvegarde invalide');
+      const data = parsed && parsed.payload ? parsed.payload : parsed;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Format de sauvegarde invalide.');
       }
       if (!data.profile && !data.history) {
-        throw new Error('Données de joueur manquantes');
+        throw new Error('Données de joueur manquantes.');
       }
 
-      state = data;
+      state = normalizeState(data);
+      if (ns.RPG && ns.RPG.ensureRpgState) {
+        ns.RPG.ensureRpgState(state);
+      }
       saveState();
       if (ns.Audio && ns.Audio.playLevelUp) {
         ns.Audio.playLevelUp();
       }
-      return { success: true };
+      return {
+        success: true,
+        heroName: state.profile.name || 'Athlète',
+        level: state.rpg ? state.rpg.level : 1,
+        historyCount: state.history.length
+      };
     } catch (e) {
       return { success: false, error: e.message || 'Erreur lors de l’importation' };
     }

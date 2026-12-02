@@ -124,6 +124,9 @@ window.IronPulse = window.IronPulse || {};
   // ============================================================================
   let sharedAudioCtx = null;
   function getAudioCtx() {
+    if (ns.Audio && ns.Audio.getAudioContext) {
+      return ns.Audio.getAudioContext();
+    }
     if (!sharedAudioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) sharedAudioCtx = new Ctx();
@@ -135,6 +138,10 @@ window.IronPulse = window.IronPulse || {};
   }
 
   function playSynthTone(freqStart, freqEnd, durationSec, waveType, gainPeak) {
+    if (ns.Audio && ns.Audio.playTone) {
+      ns.Audio.playTone(freqStart, freqEnd, durationSec, waveType, gainPeak, undefined, state3D.audioTempoEnabled);
+      return;
+    }
     try {
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -158,6 +165,10 @@ window.IronPulse = window.IronPulse || {};
   }
 
   function triggerTempoAudioCue(cueType, secDigit) {
+    if (ns.Audio && ns.Audio.playTempoTick && state3D.audioTempoEnabled) {
+      ns.Audio.playTempoTick(cueType, secDigit, true);
+      return;
+    }
     if (ns.Audio && ns.Audio.hapticTempoTick) {
       ns.Audio.hapticTempoTick(cueType === 'ecc-tick' ? 'ecc' : cueType, secDigit);
     }
@@ -199,6 +210,13 @@ window.IronPulse = window.IronPulse || {};
   }
 
   function playPowerBurstSound() {
+    if (ns.Audio && ns.Audio.playKiBurst) {
+      ns.Audio.playKiBurst(state3D.audioTempoEnabled);
+      if (ns.Audio.triggerImpactFrame) {
+        ns.Audio.triggerImpactFrame('burst');
+      }
+      return;
+    }
     if (ns.Audio && ns.Audio.triggerHaptic) {
       ns.Audio.triggerHaptic([40, 25, 75, 30, 130]);
     }

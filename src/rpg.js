@@ -855,6 +855,7 @@ window.IronPulse = window.IronPulse || {};
     guildMotto: 'Dépasse tes limites à chaque série.',
     guildTier: 'Ligue Or',
     claimedClubChallengeIds: [],
+    claimedRaidWeeks: [],
     bonusXpEarned: 250,
     goldBonus: 320,
     goldSpent: 0,
@@ -959,6 +960,9 @@ window.IronPulse = window.IronPulse || {};
       state.rpg.guildTier = state.rpg.guildTier || DEFAULT_RPG_STATE.guildTier;
       if (!Array.isArray(state.rpg.claimedClubChallengeIds)) {
         state.rpg.claimedClubChallengeIds = [];
+      }
+      if (!Array.isArray(state.rpg.claimedRaidWeeks)) {
+        state.rpg.claimedRaidWeeks = [];
       }
       state.rpg.bonusXpEarned = Number(state.rpg.bonusXpEarned) || 0;
       state.rpg.goldBonus = state.rpg.goldBonus !== undefined ? Number(state.rpg.goldBonus) : DEFAULT_RPG_STATE.goldBonus;
@@ -2360,6 +2364,463 @@ window.IronPulse = window.IronPulse || {};
     `;
   }
 
+  // ============================================================================
+  // HAUTS-FAITS MÉTALLIQUES (BRONZE / ARGENT / OR / PLATINE) & RAID HEBDOMADAIRE
+  // ============================================================================
+  const ACHIEVEMENT_TIER_STYLES = {
+    Bronze: {
+      cardUnlocked: 'border-amber-700/70 bg-gradient-to-br from-amber-950/65 via-slate-950 to-orange-950/45 shadow-[0_0_16px_rgba(180,83,9,0.22)]',
+      badge: 'bg-amber-900/55 text-amber-300 border-amber-600/50',
+      bar: 'bg-gradient-to-r from-amber-700 to-orange-500',
+      titleColor: 'text-amber-200'
+    },
+    Argent: {
+      cardUnlocked: 'border-slate-300/65 bg-gradient-to-br from-slate-800/75 via-slate-950 to-slate-900/85 shadow-[0_0_16px_rgba(203,213,225,0.2)]',
+      badge: 'bg-slate-700/65 text-slate-100 border-slate-300/50',
+      bar: 'bg-gradient-to-r from-slate-400 to-slate-200',
+      titleColor: 'text-slate-100'
+    },
+    Or: {
+      cardUnlocked: 'border-amber-400/75 bg-gradient-to-br from-amber-500/20 via-slate-950 to-yellow-900/30 shadow-[0_0_18px_rgba(245,158,11,0.28)]',
+      badge: 'bg-amber-500/25 text-amber-300 border-amber-400/65',
+      bar: 'bg-gradient-to-r from-amber-500 to-yellow-300',
+      titleColor: 'text-amber-200'
+    },
+    Platine: {
+      cardUnlocked: 'border-cyan-300/80 bg-gradient-to-br from-cyan-500/20 via-slate-950 to-indigo-900/40 shadow-[0_0_20px_rgba(34,211,238,0.3)]',
+      badge: 'bg-cyan-500/25 text-cyan-200 border-cyan-300/65',
+      bar: 'bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400',
+      titleColor: 'text-cyan-100'
+    }
+  };
+
+  const ACHIEVEMENTS = [
+    {
+      id: 'ach-first-workout',
+      title: '1re Séance',
+      tier: 'Bronze',
+      icon: '🥉',
+      desc: 'Valider votre toute première séance d’entraînement.',
+      target: 1,
+      unit: 'séance',
+      getValue: (ctx) => ctx.totalWorkouts
+    },
+    {
+      id: 'ach-volume-5k',
+      title: '5 000 kg Soulevés',
+      tier: 'Bronze',
+      icon: '🏋️',
+      desc: 'Cumuler 5 000 kg de tonnage total dans votre historique.',
+      target: 5000,
+      unit: 'kg',
+      getValue: (ctx) => Math.round(ctx.totalVolumeKg)
+    },
+    {
+      id: 'ach-volume-25k',
+      title: '25 000 kg Soulevés',
+      tier: 'Or',
+      icon: '🥇',
+      desc: 'Cumuler 25 000 kg de tonnage total dans votre historique.',
+      target: 25000,
+      unit: 'kg',
+      getValue: (ctx) => Math.round(ctx.totalVolumeKg)
+    },
+    {
+      id: 'ach-streak-3',
+      title: 'Série 3 Jours',
+      tier: 'Bronze',
+      icon: '🔥',
+      desc: 'Maintenir une série d’assiduité de 3 jours.',
+      target: 3,
+      unit: 'j',
+      getValue: (ctx) => ctx.streakDays
+    },
+    {
+      id: 'ach-streak-7',
+      title: 'Série 7 Jours',
+      tier: 'Argent',
+      icon: '⚡',
+      desc: 'Maintenir une série d’assiduité de 7 jours.',
+      target: 7,
+      unit: 'j',
+      getValue: (ctx) => ctx.streakDays
+    },
+    {
+      id: 'ach-boss-1',
+      title: '1er Boss 1RM',
+      tier: 'Argent',
+      icon: '⚔️',
+      desc: 'Terrasser au moins 1 Boss de Donjon grâce à votre 1RM estimé.',
+      target: 1,
+      unit: 'boss',
+      getValue: (ctx) => ctx.defeatedBosses
+    },
+    {
+      id: 'ach-boss-4',
+      title: '4 Boss Vaincus',
+      tier: 'Platine',
+      icon: '👑',
+      desc: 'Vaincre les 4 Boss de Donjon de l’Ordre Cinétique.',
+      target: 4,
+      unit: 'boss',
+      getValue: (ctx) => ctx.defeatedBosses
+    },
+    {
+      id: 'ach-level-10',
+      title: 'Niveau 10',
+      tier: 'Or',
+      icon: '💎',
+      desc: 'Atteindre le niveau 10 d’Éveillé dans IronPulse.',
+      target: 10,
+      unit: 'niv.',
+      getValue: (ctx) => ctx.level
+    }
+  ];
+
+  const WEEKLY_RAID_BOSSES = [
+    {
+      id: 'raid-colosse-fer',
+      name: 'Colosse de Fer-Vif',
+      rank: 'Rang B',
+      title: 'Gardien des Forges Cinétiques',
+      icon: '🦾',
+      maxHp: 12000,
+      lore: 'Automate titanesque forgé dans l’acier trempé. Brisez son blindage grâce à votre tonnage sur 7 jours.'
+    },
+    {
+      id: 'raid-hydre-basalte',
+      name: 'Hydre de Basalte',
+      rank: 'Rang A',
+      title: 'Fléau des Failles Telluriques',
+      icon: '🐉',
+      maxHp: 15000,
+      lore: 'Créature draconique aux écailles volcaniques. Chaque kilo soulevé cette semaine fissure sa cuirasse.'
+    },
+    {
+      id: 'raid-spectre-eclipse',
+      name: 'Spectre de l’Éclipse',
+      rank: 'Rang S',
+      title: 'Souverain du Néant Silencieux',
+      icon: '🌑',
+      maxHp: 18000,
+      lore: 'Entité d’ombre absorbant la gravité. Seul un volume d’entraînement implacable dissipe ses ténèbres.'
+    },
+    {
+      id: 'raid-chimere-orichalque',
+      name: 'Chimère d’Orichalque',
+      rank: 'Rang SS',
+      title: 'Avatar de la Gravité Ultime',
+      icon: '🦁',
+      maxHp: 20000,
+      lore: 'Bête mythique irradiant une pression écrasante. Prouvez votre constance hebdomadaire pour l’abattre.'
+    }
+  ];
+
+  function getIsoWeekInfo(dateInput) {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    const utc = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const week = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+    const year = utc.getUTCFullYear();
+    return {
+      year,
+      week,
+      key: `${year}-W${String(week).padStart(2, '0')}`
+    };
+  }
+
+  function computeWorkoutVolumeSafe(workout) {
+    if (ns.Storage && typeof ns.Storage.computeWorkoutStats === 'function') {
+      const st = ns.Storage.computeWorkoutStats(workout);
+      return Number(st && st.totalVolume) || 0;
+    }
+    let vol = 0;
+    ((workout && workout.exercises) || []).forEach((eb) => {
+      ((eb && eb.sets) || []).forEach((s) => {
+        if (s && s.completed !== false) {
+          vol += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+        }
+      });
+    });
+    return vol;
+  }
+
+  function computeAchievements(state, hero) {
+    const s = state || (ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : { history: [], rpg: {} });
+    const rpg = ensureRpgState(s);
+    const history = Array.isArray(s.history) ? s.history : [];
+
+    let totalVolumeKg = 0;
+    history.forEach((w) => {
+      totalVolumeKg += computeWorkoutVolumeSafe(w);
+    });
+
+    let defeatedBosses = 0;
+    if (hero && Array.isArray(hero.bossesStatus)) {
+      defeatedBosses = hero.bossesStatus.filter((b) => b && b.defeated).length;
+    } else if (ns.Storage && typeof ns.Storage.getExerciseTimeline === 'function') {
+      defeatedBosses = DUNGEON_BOSSES.filter((b) => {
+        const tl = ns.Storage.getExerciseTimeline(b.exerciseId);
+        const best = tl && tl.length ? Math.max(...tl.map((t) => t.best1RM)) : 0;
+        return best >= b.target1RM;
+      }).length;
+    }
+
+    const level = hero && typeof hero.level === 'number' ? hero.level : 1;
+    let streakDays = 0;
+    if (hero && typeof hero.streakDays === 'number') {
+      streakDays = hero.streakDays;
+    } else if (typeof rpg.streakDaysOverride === 'number' && rpg.streakDaysOverride > 0) {
+      streakDays = rpg.streakDaysOverride;
+    } else if (history.length > 0) {
+      const now = Date.now();
+      const ms7d = 7 * 24 * 3600 * 1000;
+      const workouts7d = history.filter((w) => w && w.date && now - new Date(w.date).getTime() <= ms7d).length;
+      streakDays = Math.max(1, Math.min(30, workouts7d || history.length));
+    }
+
+    const ctx = {
+      totalWorkouts: history.length,
+      totalVolumeKg,
+      streakDays,
+      defeatedBosses,
+      level
+    };
+
+    const items = ACHIEVEMENTS.map((ach) => {
+      const rawVal = Math.max(0, Number(ach.getValue(ctx)) || 0);
+      const unlocked = rawVal >= ach.target;
+      const pct = Math.min(100, Math.round((rawVal / ach.target) * 100));
+      return {
+        id: ach.id,
+        title: ach.title,
+        tier: ach.tier,
+        icon: ach.icon,
+        desc: ach.desc,
+        target: ach.target,
+        unit: ach.unit,
+        current: rawVal,
+        pct,
+        unlocked
+      };
+    });
+
+    const unlockedCount = items.filter((item) => item.unlocked).length;
+    return {
+      unlockedCount,
+      totalCount: items.length,
+      items
+    };
+  }
+
+  function getWeeklyRaidState(state) {
+    const s = state || (ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : { history: [], rpg: {} });
+    const rpg = ensureRpgState(s);
+    const history = Array.isArray(s.history) ? s.history : [];
+    const weekInfo = getIsoWeekInfo();
+    const bossIndex = (weekInfo.week - 1) % WEEKLY_RAID_BOSSES.length;
+    const boss = WEEKLY_RAID_BOSSES[bossIndex];
+
+    const now = Date.now();
+    const ms7d = 7 * 24 * 3600 * 1000;
+    let damageDealt = 0;
+    let workoutsCount7d = 0;
+
+    history.forEach((w) => {
+      const wTime = w && w.date ? new Date(w.date).getTime() : 0;
+      if (wTime && now - wTime <= ms7d && now - wTime >= -86400000) {
+        damageDealt += computeWorkoutVolumeSafe(w);
+        workoutsCount7d += 1;
+      }
+    });
+
+    damageDealt = Math.round(damageDealt);
+    const remainingHp = Math.max(0, boss.maxHp - damageDealt);
+    const progressPct = Math.min(100, Math.round((damageDealt / boss.maxHp) * 100));
+    const isDefeated = damageDealt >= boss.maxHp;
+    const isClaimed = (rpg.claimedRaidWeeks || []).includes(weekInfo.key);
+
+    return {
+      weekKey: weekInfo.key,
+      isoWeek: weekInfo.week,
+      isoYear: weekInfo.year,
+      boss,
+      maxHp: boss.maxHp,
+      damageDealt,
+      remainingHp,
+      progressPct,
+      workoutsCount7d,
+      isDefeated,
+      isClaimed,
+      canClaim: isDefeated && !isClaimed,
+      rewardXp: 300,
+      rewardGold: 150
+    };
+  }
+
+  function claimWeeklyRaidReward() {
+    const state = ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : { history: [], rpg: {} };
+    const rpg = ensureRpgState(state);
+    const raid = getWeeklyRaidState(state);
+
+    if (!raid.isDefeated) {
+      return {
+        success: false,
+        rewardXp: 0,
+        rewardGold: 0,
+        message: 'Le Boss hebdomadaire résiste encore ! Cumulez davantage de tonnage sur les 7 derniers jours.'
+      };
+    }
+
+    if (raid.isClaimed) {
+      return {
+        success: false,
+        rewardXp: 0,
+        rewardGold: 0,
+        message: 'La récompense de cette semaine a déjà été réclamée.'
+      };
+    }
+
+    rpg.claimedRaidWeeks.push(raid.weekKey);
+    rpg.bonusXpEarned = (Number(rpg.bonusXpEarned) || 0) + 300;
+    rpg.goldBonus = (Number(rpg.goldBonus) || 0) + 150;
+
+    if (ns.Storage && typeof ns.Storage.saveState === 'function') {
+      ns.Storage.saveState();
+    }
+    if (ns.Audio && typeof ns.Audio.playLevelUp === 'function') {
+      ns.Audio.playLevelUp();
+    }
+
+    return {
+      success: true,
+      rewardXp: 300,
+      rewardGold: 150,
+      message: `Raid ${raid.boss.name} validé ! +300 XP et +150 Or ajoutés à votre héros.`
+    };
+  }
+
+  function renderAchievementsAndRaidHTML(state, hero) {
+    const s = state || (ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : { history: [], rpg: {} });
+    const h = hero || (typeof getHeroProfile === 'function' ? getHeroProfile() : null);
+    const raid = getWeeklyRaidState(s);
+    const achState = computeAchievements(s, h);
+
+    const raidActionBtn = raid.isClaimed
+      ? `<button type="button" disabled class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold tracking-wide cursor-default">
+           ✅ Récompense Hebdo Réclamée (+300 XP • +150 Or)
+         </button>`
+      : raid.isDefeated
+      ? `<button type="button" onclick="IronPulse.App.claimWeeklyRaid()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-slate-950 text-xs font-black uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.45)] hover:brightness-110 active:scale-[0.98] transition">
+           🏆 Boss Vaincu ! Réclamer +300 XP &amp; +150 Or
+         </button>`
+      : `<button type="button" onclick="IronPulse.App.claimWeeklyRaid()" disabled class="w-full py-2.5 px-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-slate-400 text-[11px] font-bold cursor-not-allowed">
+           🔒 Vaincre le Boss (${raid.remainingHp.toLocaleString('fr-FR')} PV restants) • +300 XP &amp; +150 Or
+         </button>`;
+
+    const badgesHtml = achState.items
+      .map((item) => {
+        const tierStyle = ACHIEVEMENT_TIER_STYLES[item.tier] || ACHIEVEMENT_TIER_STYLES.Bronze;
+        const cardClasses = item.unlocked
+          ? `${tierStyle.cardUnlocked} rpg-card-interactive`
+          : 'border-slate-800/90 bg-slate-950/75 opacity-70';
+        const titleClasses = item.unlocked ? tierStyle.titleColor : 'text-slate-300';
+        const statusIcon = item.unlocked ? '✓' : '🔒';
+
+        return `
+          <div class="rounded-2xl border p-2.5 flex flex-col justify-between gap-2 min-w-0 ${cardClasses}">
+            <div class="flex items-start justify-between gap-1.5">
+              <span class="text-xl leading-none shrink-0" aria-hidden="true">${item.icon}</span>
+              <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-wider shrink-0 ${tierStyle.badge}">
+                ${item.tier}
+              </span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-black leading-tight ${titleClasses}">
+                ${item.title}
+              </div>
+              <p class="text-[10px] text-slate-400 leading-snug mt-0.5">
+                ${item.desc}
+              </p>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[9px] font-bold text-slate-400 mb-1">
+                <span>${item.current.toLocaleString('fr-FR')} / ${item.target.toLocaleString('fr-FR')} ${item.unit}</span>
+                <span class="${item.unlocked ? 'text-emerald-300' : 'text-slate-500'}">${statusIcon} ${item.pct}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                <div class="h-full rounded-full ${item.unlocked ? tierStyle.bar : 'bg-slate-600'}" style="width: ${item.pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    return `
+      <section class="space-y-3" aria-label="Raid Hebdomadaire et Hauts-Faits">
+        <!-- Carte Raid Boss Hebdomadaire Rotatif -->
+        <div class="rounded-2xl border border-rose-500/40 bg-gradient-to-br from-[#0F0B1A] via-[#090D18] to-[#170A14] p-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
+          <div class="flex items-start justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-2xl shrink-0">
+                ${raid.boss.icon}
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                    Raid Hebdo • S${raid.isoWeek}
+                  </span>
+                  <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35">
+                    ${raid.boss.rank}
+                  </span>
+                </div>
+                <h3 class="text-sm font-black text-white leading-tight mt-1">${raid.boss.name}</h3>
+                <p class="text-[10px] text-rose-200/80 font-semibold">${raid.boss.title}</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Avancement</div>
+              <div class="text-sm font-black ${raid.isDefeated ? 'text-emerald-300' : 'text-amber-300'}">${raid.progressPct}%</div>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-300 leading-snug mb-2.5">${raid.boss.lore}</p>
+
+          <div class="mb-3">
+            <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+              <span class="text-rose-300">Dégâts (7j) : ${raid.damageDealt.toLocaleString('fr-FR')} kg</span>
+              <span class="text-slate-300">${raid.remainingHp.toLocaleString('fr-FR')} / ${raid.maxHp.toLocaleString('fr-FR')} PV</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-950 border border-rose-500/30 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500 ${raid.isDefeated ? 'bg-gradient-to-r from-emerald-500 to-cyan-400' : 'bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400'}" style="width: ${raid.progressPct}%"></div>
+            </div>
+          </div>
+
+          ${raidActionBtn}
+        </div>
+
+        <!-- Grille des 8 Hauts-Faits Métalliques -->
+        <div class="rounded-2xl border border-cyan-500/25 bg-[#070B14]/95 p-3.5 shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-xs font-black uppercase tracking-wider text-cyan-300">🏅 Hauts-Faits Métalliques</h3>
+              <p class="text-[10px] text-slate-400">Trophées de Bronze, Argent, Or &amp; Platine</p>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-[11px] font-black text-cyan-200 shrink-0">
+              ${achState.unlockedCount} / ${achState.totalCount}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            ${badgesHtml}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   ns.RPG = {
     resolveAssetUrl,
     HERO_CLASSES,
@@ -2406,6 +2867,11 @@ window.IronPulse = window.IronPulse || {};
     computeWorkoutXP,
     getHeroProfile,
     renderGauvaxPixelAvatar16Bit,
-    renderHeroAvatarSVG
+    renderHeroAvatarSVG,
+    ACHIEVEMENTS,
+    computeAchievements,
+    getWeeklyRaidState,
+    claimWeeklyRaidReward,
+    renderAchievementsAndRaidHTML
   };
 })(window.IronPulse);

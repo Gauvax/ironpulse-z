@@ -115,6 +115,9 @@ window.IronPulse = window.IronPulse || {};
     tempoStartSec: performance.now() / 1000,
     lastAudioCueKey: '',
     rafId: null,
+    ecoMode: false,
+    lastFrameMs: 0,
+    pausedByVisibility: false,
     smoothedSkeleton: null,
     lastMoveId: 'idle-combat'
   };
@@ -632,6 +635,28 @@ window.IronPulse = window.IronPulse || {};
   // ============================================================================
   let threeCtx = null;
 
+  function disposeObject3D(root) {
+    if (!root || typeof root.traverse !== 'function') return;
+    root.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((mat) => {
+          if (!mat) return;
+          Object.keys(mat).forEach((key) => {
+            const val = mat[key];
+            if (val && typeof val === 'object' && val.isTexture && typeof val.dispose === 'function') {
+              val.dispose();
+            }
+          });
+          if (typeof mat.dispose === 'function') mat.dispose();
+        });
+      }
+    });
+  }
+
   function initThreeEngine() {
     if (threeCtx) return threeCtx;
     const THREE = window.THREE;
@@ -643,7 +668,7 @@ window.IronPulse = window.IronPulse || {};
         alpha: true,
         powerPreference: 'high-performance'
       });
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.setPixelRatio(state3D.ecoMode ? 1 : Math.min(2, window.devicePixelRatio || 1));
       renderer.setSize(320, 272, false);
 
       // Gestion résiliente des pertes de contexte WebGL (mise en veille mobile)
@@ -832,6 +857,7 @@ window.IronPulse = window.IronPulse || {};
             (gltf) => {
               if (threeCtx && threeCtx.loadedGltf && threeCtx.loadedGltf.scene) {
                 worldRoot.remove(threeCtx.loadedGltf.scene);
+                disposeObject3D(threeCtx.loadedGltf.scene);
               }
               if (threeCtx) threeCtx.loadedGltf = gltf;
               worldRoot.add(gltf.scene);
@@ -843,6 +869,11 @@ window.IronPulse = window.IronPulse || {};
         },
         dispose() {
           try {
+            if (threeCtx && threeCtx.loadedGltf && threeCtx.loadedGltf.scene) {
+              worldRoot.remove(threeCtx.loadedGltf.scene);
+              disposeObject3D(threeCtx.loadedGltf.scene);
+              threeCtx.loadedGltf = null;
+            }
             cylGeo.dispose();
             sphGeo.dispose();
             coneGeo.dispose();
@@ -850,9 +881,15 @@ window.IronPulse = window.IronPulse || {};
             toonGradientMap.dispose();
             shadowTexture.dispose();
             shadowPlaneGeo.dispose();
+            if (footShadowL && footShadowL.mat) footShadowL.mat.dispose();
+            if (footShadowR && footShadowR.mat) footShadowR.mat.dispose();
+            if (pelvisShadow && pelvisShadow.mat) pelvisShadow.mat.dispose();
             capsulesPool.forEach((p) => { if (p.mat) p.mat.dispose(); });
             spheresPool.forEach((p) => { if (p.mat) p.mat.dispose(); });
             conesPool.forEach((p) => { if (p.mat) p.mat.dispose(); });
+            capsulesPool.length = 0;
+            spheresPool.length = 0;
+            conesPool.length = 0;
             renderer.dispose();
             threeCtx = null;
           } catch (err) {
@@ -919,7 +956,7 @@ window.IronPulse = window.IronPulse || {};
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = state3D.ecoMode ? 1 : Math.min(2, window.devicePixelRatio || 1);
     const cssW = canvas.clientWidth || 260;
     const cssH = canvas.clientHeight || 272;
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
@@ -1780,6 +1817,7 @@ window.IronPulse = window.IronPulse || {};
       } else if (!customGlbUrl && gl.currentGlbUrl) {
         if (gl.loadedGltf && gl.loadedGltf.scene) {
           gl.worldRoot.remove(gl.loadedGltf.scene);
+          disposeObject3D(gl.loadedGltf.scene);
           gl.loadedGltf = null;
         }
         gl.currentGlbUrl = null;
@@ -1792,6 +1830,7 @@ window.IronPulse = window.IronPulse || {};
       for (let i = isExternalGlbActive ? 0 : glConeIdx; i < gl.conesPool.length; i++) gl.conesPool[i].group.visible = false;
 
       if (gl.renderer.domElement.width !== Math.round(cssW * dpr) || gl.renderer.domElement.height !== Math.round(cssH * dpr)) {
+        gl.renderer.setPixelRatio(dpr);
         gl.renderer.setSize(cssW, cssH, false);
       }
       gl.camera.aspect = cssW / Math.max(1, cssH);
@@ -2080,22 +2119,77 @@ window.IronPulse = window.IronPulse || {};
   }
 
   function startLoop() {
+    if (typeof document !== 'undefined' && document.hidden) {
+      state3D.pausedByVisibility = true;
+      return;
+    }
     if (state3D.rafId) return;
-    function tick() {
-      const canvases = document.querySelectorAll('.ironpulse-3d-canvas');
-      if (canvases.length > 0) {
-        renderAllVisibleCanvases();
+    state3D.pausedByVisibility = false;
+    state3D.lastFrameMs = 0;
+    function tick(now) {
+      const ts = typeof now === 'number' ? now : performance.now();
+      const minFrameMs = state3D.ecoMode ? 33.3 : 16.6;
+      if (!state3D.lastFrameMs || ts - state3D.lastFrameMs >= minFrameMs - 0.8) {
+        state3D.lastFrameMs = ts;
+        const canvases = document.querySelectorAll('.ironpulse-3d-canvas');
+        if (canvases.length > 0) {
+          renderAllVisibleCanvases();
+        }
       }
-      state3D.rafId = requestAnimationFrame(tick);
+      if (state3D.rafId !== null) {
+        state3D.rafId = requestAnimationFrame(tick);
+      }
     }
     state3D.rafId = requestAnimationFrame(tick);
   }
 
-  function stopLoop() {
+  function stopLoop(preserveVisibilityPause) {
+    if (!preserveVisibilityPause) {
+      state3D.pausedByVisibility = false;
+    }
     if (state3D.rafId) {
       cancelAnimationFrame(state3D.rafId);
       state3D.rafId = null;
     }
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document === 'undefined') return;
+    if (document.hidden === true) {
+      if (state3D.rafId !== null) {
+        state3D.pausedByVisibility = true;
+        stopLoop(true);
+      }
+    } else if (state3D.pausedByVisibility) {
+      state3D.pausedByVisibility = false;
+      startLoop();
+    }
+  }
+
+  function getHero2DFilterStyle(appearance) {
+    const app = appearance && appearance.appearance ? appearance.appearance : (appearance || {});
+    const auraId = app.auraStyle || app.auraColor || 'azure';
+    const isFemale = app.gender === 'female';
+    const fallbackAuras = {
+      'shadow-monarch': { primary: '#7C3AED', secondary: '#06B6D4' },
+      'phantom-rebel': { primary: '#EF4444', secondary: '#F8FAFC' },
+      gold: { primary: '#F59E0B', secondary: '#FEF08A' },
+      crimson: { primary: '#F43F5E', secondary: '#FB923C' },
+      azure: { primary: '#38BDF8', secondary: '#E0F2FE' },
+      shadow: { primary: '#8B5CF6', secondary: '#C4B5FD' },
+      emerald: { primary: '#10B981', secondary: '#BEF264' }
+    };
+    const aura =
+      (ns.RPG && ns.RPG.AURA_STYLES && ns.RPG.AURA_STYLES.find((a) => a.id === auraId)) ||
+      fallbackAuras[auraId] ||
+      fallbackAuras.azure;
+    const p = hexToRgb(aura.primary);
+    const s = hexToRgb(aura.secondary);
+    const blur = isFemale ? 22 : 26;
+    const alphaMain = isFemale ? 0.40 : 0.46;
+    const alphaRim = isFemale ? 0.30 : 0.24;
+    const rimRadius = isFemale ? 12 : 9;
+    return `filter: drop-shadow(0 10px ${blur}px rgba(${p.r}, ${p.g}, ${p.b}, ${alphaMain})) drop-shadow(0 0 ${rimRadius}px rgba(${s.r}, ${s.g}, ${s.b}, ${alphaRim}));`;
   }
 
   // Génère le bloc HTML de la scène 3D interactive (Three.js WebGL + Métronome Tempo 3-1-1 + Audio Tactique)
@@ -2243,6 +2337,22 @@ window.IronPulse = window.IronPulse || {};
     renderNow: renderAllVisibleCanvases,
     startLoop,
     stopLoop,
+    getHero2DFilterStyle,
+    toggleEcoMode() {
+      state3D.ecoMode = !state3D.ecoMode;
+      state3D.lastFrameMs = 0;
+      if (threeCtx && threeCtx.renderer) {
+        threeCtx.renderer.setPixelRatio(
+          state3D.ecoMode ? 1 : Math.min(2, window.devicePixelRatio || 1)
+        );
+      }
+      renderAllVisibleCanvases();
+      if (ns.App && ns.App.refresh) ns.App.refresh();
+      return state3D.ecoMode;
+    },
+    isEcoMode() {
+      return Boolean(state3D.ecoMode);
+    },
     setPreviewMove(moveId) {
       state3D.activePreviewMove = moveId;
       state3D.tempoStartSec = performance.now() / 1000;
@@ -2291,11 +2401,16 @@ window.IronPulse = window.IronPulse || {};
       triggerScreenShake(durationMs, intensity);
     },
     dispose() {
+      stopLoop();
       if (threeCtx && threeCtx.dispose) {
         threeCtx.dispose();
       }
     }
   };
+  // Pause automatique WebGL batterie lorsque l'onglet passe en arrière-plan
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
   // Démarrage automatique de la boucle cinématique dès le chargement du module
   try {
     startLoop();

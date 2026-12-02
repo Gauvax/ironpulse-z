@@ -246,8 +246,14 @@ window.IronPulse = window.IronPulse || {};
     }
   }
 
-  // Appel au Coach IA via Google AI Studio / Gemini API (ou bascule moteur local)
-  async function askGeminiCoach(userQuestion) {
+  function sanitizeErrorMessage(err) {
+    const raw = err && err.message ? String(err.message) : 'erreur réseau';
+    return raw
+      .replace(/([?&]key=)[^&\s"']+/gi, '$1***')
+      .replace(/AIza[0-9A-Za-z_-]{10,}/g, '***');
+  }
+
+  function resolveCoachContext(userQuestion) {
     const state = ns.Storage.getState();
     const { profile, history } = state;
     const envApiKey =
@@ -262,7 +268,7 @@ window.IronPulse = window.IronPulse || {};
     const levelObj = ns.Data.LEVELS.find((l) => l.id === profile.level) || ns.Data.LEVELS[1];
 
     // Préparation d'un résumé compact des 5 dernières séances pour le contexte
-    const recentSummary = [...history]
+    const recentSummary = [...(history || [])]
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 5)
       .map((w) => {
@@ -280,12 +286,6 @@ window.IronPulse = window.IronPulse || {};
       })
       .join('\n');
 
-    // Si aucune clé API Gemini n'est renseignée, on génère une réponse experte locale immédiate
-    if (!apiKey) {
-      await new Promise((r) => setTimeout(r, 450));
-      return buildLocalContextualReply(userQuestion, localAnalysis, goalObj, levelObj);
-    }
-
     const systemInstruction = [
       "Tu es le Coach IA d'Aura Pulse: Iron Strike, un préparateur physique virtuel bienveillant, méthodique et très prudent.",
       `Profil utilisateur : Niveau = ${levelObj.label}, Objectif = ${goalObj.label}, Âge = ${profile.age || 26} ans, Taille = ${profile.heightCm || 178} cm, Poids = ${profile.bodyWeightKg} kg, Cible = ${profile.weeklyTarget} séances/semaine.`,
@@ -301,8 +301,40 @@ window.IronPulse = window.IronPulse || {};
       `Question ou demande de l'utilisateur : ${userQuestion || "Analyse mes dernières séances, souligne mes progrès et propose des ajustements prudents pour ma prochaine semaine."}`
     ].join('\n\n');
 
+    return {
+      state,
+      apiKey,
+      selectedModel,
+      localAnalysis,
+      goalObj,
+      levelObj,
+      systemInstruction,
+      promptInput
+    };
+  }
+
+  // Appel au Coach IA via Google AI Studio / Gemini API (ou bascule moteur local)
+  async function askGeminiCoach(userQuestion) {
+    const ctx = resolveCoachContext(userQuestion);
+    const { apiKey, selectedModel, localAnalysis, goalObj, levelObj, systemInstruction, promptInput } = ctx;
+
+    // Si aucune clé API Gemini n'est renseignée, on génère une réponse experte locale immédiate
+    if (!apiKey) {
+      await new Promise((r) => setTimeout(r, 450));
+      return buildLocalContextualReply(userQuestion, localAnalysis, goalObj, levelObj);
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const offlineFallback = buildLocalContextualReply(userQuestion, localAnalysis, goalObj, levelObj);
+      return {
+        source: 'local-fallback',
+        errorNote: 'Note : Appareil hors-ligne. Bilan généré par le moteur biomécanique local.',
+        text: offlineFallback.text
+      };
+    }
+
     let textOutput = '';
-    let sourceUsed = selectedModel;
+    const sourceUsed = selectedModel;
 
     try {
       // 1. Tenter le SDK officiel @google/genai si présent dans l'environnement
@@ -320,7 +352,7 @@ window.IronPulse = window.IronPulse || {};
         textOutput = response.text || (response.candidates && response.candidates[0]?.content?.parts?.[0]?.text) || '';
       } catch (sdkImportErr) {
         // 2. Si le SDK n'est pas chargé via bundler, appel direct à l'API REST Google AI Studio
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -347,14 +379,327 @@ window.IronPulse = window.IronPulse || {};
       }
       throw new Error('Réponse vide reçue de Google AI Studio.');
     } catch (err) {
-      console.warn('Erreur appel Google AI Studio / Gemini API, bascule sur le moteur local prudent :', err);
+      const safeMsg = sanitizeErrorMessage(err);
+      console.warn('Erreur appel Google AI Studio / Gemini API, bascule sur le moteur local prudent :', safeMsg);
       const fallback = buildLocalContextualReply(userQuestion, localAnalysis, goalObj, levelObj);
       return {
         source: 'local-fallback',
-        errorNote: `Note : Clé API Google AI Studio indisponible ou invalide (${err.message || 'erreur réseau'}). Bilan généré par le moteur biomécanique local.`,
+        errorNote: `Note : Clé API Google AI Studio indisponible ou invalide (${safeMsg}). Bilan généré par le moteur biomécanique local.`,
         text: fallback.text
       };
     }
+  }
+
+  async function fallbackStreamToStandardCoach(userQuestion, onChunk) {
+    const coachFn =
+      ns.AICoach && typeof ns.AICoach.askGeminiCoach === 'function'
+        ? ns.AICoach.askGeminiCoach
+        : askGeminiCoach;
+    const res = await coachFn(userQuestion);
+    if (typeof onChunk === 'function' && res && typeof res.text === 'string') {
+      onChunk(res.text);
+    }
+    return res;
+  }
+
+  // Appel streaming SSE au Coach IA via Google AI Studio (avec bascule propre sur askGeminiCoach)
+  async function askGeminiCoachStream(userQuestion, onChunk) {
+    const ctx = resolveCoachContext(userQuestion);
+    const { apiKey, selectedModel, systemInstruction, promptInput } = ctx;
+
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!apiKey || isOffline) {
+      return fallbackStreamToStandardCoach(userQuestion, onChunk);
+    }
+
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: promptInput }] }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: { temperature: 0.7 }
+        })
+      });
+
+      if (!res || !res.ok) {
+        let errMsg = `HTTP ${res ? res.status : 'inconnu'}`;
+        if (res && typeof res.json === 'function') {
+          const errData = await res.json().catch(() => ({}));
+          if (errData && errData.error && errData.error.message) {
+            errMsg = errData.error.message;
+          }
+        }
+        throw new Error(errMsg);
+      }
+
+      if (!res.body || typeof res.body.getReader !== 'function') {
+        throw new Error('Flux SSE indisponible dans ce navigateur.');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let accumulatedText = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (value) {
+          buffer += decoder.decode(value, { stream: !done });
+        } else if (done) {
+          buffer += decoder.decode();
+        }
+
+        if (buffer) {
+          const lines = buffer.split(/\r?\n/);
+          buffer = done ? '' : (lines.pop() || '');
+          for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+            if (!trimmed || !trimmed.startsWith('data:')) continue;
+            const payloadStr = trimmed.slice(5).trim();
+            if (!payloadStr || payloadStr === '[DONE]') continue;
+
+            let parsed = null;
+            try {
+              parsed = JSON.parse(payloadStr);
+            } catch (parseErr) {
+              continue;
+            }
+
+            if (parsed && parsed.error) {
+              throw new Error(parsed.error.message || 'Erreur flux SSE Google AI Studio.');
+            }
+
+            const parts = parsed && parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts;
+            if (Array.isArray(parts)) {
+              const delta = parts.map((p) => (p && p.text) || '').join('');
+              if (delta) {
+                accumulatedText += delta;
+                if (typeof onChunk === 'function') {
+                  onChunk(accumulatedText);
+                }
+              }
+            }
+          }
+        }
+
+        if (done) break;
+      }
+
+      if (accumulatedText) {
+        return {
+          source: selectedModel,
+          text: accumulatedText,
+          streamed: true
+        };
+      }
+
+      throw new Error('Réponse streaming vide reçue de Google AI Studio.');
+    } catch (err) {
+      console.warn('Streaming Gemini indisponible, bascule sur le moteur standard :', sanitizeErrorMessage(err));
+      return fallbackStreamToStandardCoach(userQuestion, onChunk);
+    }
+  }
+
+  function resolveExerciseMeta(appState, exerciseId) {
+    if (appState && Array.isArray(appState.exercises)) {
+      const found = appState.exercises.find((e) => e && e.id === exerciseId);
+      if (found) return found;
+    }
+    if (ns.Storage && typeof ns.Storage.getExerciseById === 'function') {
+      return ns.Storage.getExerciseById(exerciseId);
+    }
+    return { id: exerciseId, name: exerciseId || 'Exercice', equipment: 'Libre' };
+  }
+
+  function getTargetExerciseBlocks(appState) {
+    if (appState && appState.activeWorkout && Array.isArray(appState.activeWorkout.exercises) && appState.activeWorkout.exercises.length > 0) {
+      return {
+        source: 'activeWorkout',
+        blocks: appState.activeWorkout.exercises
+      };
+    }
+
+    const programs = (ns.Data && Array.isArray(ns.Data.PREDEFINED_PROGRAMS)) ? ns.Data.PREDEFINED_PROGRAMS : [];
+    const activeProgId = appState && appState.profile ? appState.profile.activeProgramId : null;
+    const activeProg = programs.find((p) => p.id === activeProgId) || programs[0];
+    if (!activeProg || !Array.isArray(activeProg.sessions)) {
+      return { source: 'program', blocks: [] };
+    }
+
+    const seen = new Set();
+    const blocks = [];
+    activeProg.sessions.forEach((sess) => {
+      (sess.exercises || []).forEach((item) => {
+        if (item && item.exerciseId && !seen.has(item.exerciseId)) {
+          seen.add(item.exerciseId);
+          blocks.push({ exerciseId: item.exerciseId, sets: [] });
+        }
+      });
+    });
+
+    return { source: 'program', blocks };
+  }
+
+  function getLatestHistoryStatsForExercise(appState, exerciseId) {
+    const historyList = Array.isArray(appState && appState.history) ? [...appState.history] : [];
+    historyList.sort((a, b) => new Date((b && b.date) || 0).getTime() - new Date((a && a.date) || 0).getTime());
+
+    for (let i = 0; i < historyList.length; i++) {
+      const w = historyList[i];
+      const found = w && Array.isArray(w.exercises)
+        ? w.exercises.find((e) => e && e.exerciseId === exerciseId)
+        : null;
+      if (found && Array.isArray(found.sets)) {
+        const validSets = found.sets.filter((s) => s && s.completed !== false);
+        if (validSets.length > 0) {
+          let maxWeight = 0;
+          let lastRpe = null;
+          validSets.forEach((s) => {
+            const wVal = Number(s.weight) || 0;
+            if (wVal > maxWeight) maxWeight = wVal;
+            if (s.rpe !== undefined && s.rpe !== null && s.rpe !== '' && Number.isFinite(Number(s.rpe))) {
+              lastRpe = Number(s.rpe);
+            }
+          });
+          return { maxWeight, lastRpe, date: w.date || null };
+        }
+      }
+    }
+    return null;
+  }
+
+  // Calcule des suggestions de charges intelligentes selon l'historique et le dernier RPE
+  function computeSmartLoadSuggestions(state) {
+    const appState = state || (ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : {});
+    const { source, blocks } = getTargetExerciseBlocks(appState);
+
+    return blocks.map((block) => {
+      const exId = block.exerciseId;
+      const exMeta = resolveExerciseMeta(appState, exId);
+      const histStats = getLatestHistoryStatsForExercise(appState, exId);
+
+      let currentWeight = histStats ? histStats.maxWeight : 0;
+      let lastRpe = histStats ? histStats.lastRpe : null;
+
+      if (Array.isArray(block.sets) && block.sets.length > 0) {
+        if (currentWeight <= 0) {
+          currentWeight = block.sets.reduce((mx, s) => Math.max(mx, Number(s && s.weight) || 0), 0);
+        }
+        if (lastRpe === null) {
+          for (let j = block.sets.length - 1; j >= 0; j--) {
+            const s = block.sets[j];
+            if (s && s.completed === true && s.rpe !== undefined && s.rpe !== null && s.rpe !== '' && Number.isFinite(Number(s.rpe))) {
+              lastRpe = Number(s.rpe);
+              break;
+            }
+          }
+        }
+      }
+
+      let action = 'maintain';
+      let badge = 'Maintien';
+      let suggestedWeight = currentWeight;
+      let deltaKg = 0;
+      let reason = '';
+
+      if (currentWeight <= 0) {
+        action = 'maintain';
+        badge = 'Poids du corps';
+        suggestedWeight = 0;
+        deltaKg = 0;
+        reason = 'Exercice sans charge additionnelle : ajustez d’abord les répétitions ou le tempo.';
+      } else if (lastRpe === null) {
+        action = 'maintain';
+        badge = 'Maintien';
+        suggestedWeight = currentWeight;
+        deltaKg = 0;
+        reason = 'Aucun RPE récent enregistré : conservez cette charge et évaluez votre effort.';
+      } else if (lastRpe <= 8) {
+        action = 'increase';
+        badge = '+2.5 kg';
+        suggestedWeight = Math.round((currentWeight + 2.5) * 10) / 10;
+        deltaKg = 2.5;
+        reason = `Dernier RPE à ${lastRpe}/10 (maîtrisé) : progression conseillée de +2.5 kg.`;
+      } else if (lastRpe >= 9.5) {
+        action = 'deload';
+        badge = '-5 %';
+        suggestedWeight = Math.max(0, Math.round((currentWeight * 0.95) / 2.5) * 2.5);
+        deltaKg = Math.round((suggestedWeight - currentWeight) * 10) / 10;
+        reason = `Dernier RPE à ${lastRpe}/10 (effort maximal) : allègement de 5 % vers ${suggestedWeight} kg pour sécuriser la technique.`;
+      } else {
+        action = 'maintain';
+        badge = 'Maintien';
+        suggestedWeight = currentWeight;
+        deltaKg = 0;
+        reason = `Dernier RPE à ${lastRpe}/10 (zone cible 8.5-9) : maintenez ${currentWeight} kg pour consolider.`;
+      }
+
+      return {
+        exerciseId: exId,
+        exerciseName: exMeta.name || exId,
+        currentWeight,
+        suggestedWeight,
+        deltaKg,
+        action,
+        badge,
+        lastRpe,
+        reason,
+        source
+      };
+    });
+  }
+
+  // Applique les charges recommandées sur les séries non complétées de la séance active
+  function applySmartLoadsToActiveWorkout(state) {
+    const appState = state || (ns.Storage && typeof ns.Storage.getState === 'function' ? ns.Storage.getState() : null);
+    if (!appState || !appState.activeWorkout || !Array.isArray(appState.activeWorkout.exercises)) {
+      return {
+        updatedCount: 0,
+        summary: 'Aucune séance active en cours pour appliquer les charges intelligentes.'
+      };
+    }
+
+    const suggestions = computeSmartLoadSuggestions(appState);
+    const byExerciseId = new Map(suggestions.map((s) => [s.exerciseId, s]));
+    let updatedCount = 0;
+    const appliedDetails = [];
+
+    appState.activeWorkout.exercises.forEach((exBlock) => {
+      if (!exBlock || !Array.isArray(exBlock.sets)) return;
+      const sugg = byExerciseId.get(exBlock.exerciseId);
+      if (!sugg || sugg.action === 'maintain' || sugg.suggestedWeight <= 0) return;
+
+      let exerciseTouched = false;
+      exBlock.sets.forEach((set) => {
+        if (!set || set.completed === true) return;
+        if (Number(set.weight) !== sugg.suggestedWeight) {
+          set.weight = sugg.suggestedWeight;
+          updatedCount += 1;
+          exerciseTouched = true;
+        }
+      });
+
+      if (exerciseTouched) {
+        appliedDetails.push(`${sugg.exerciseName} → ${sugg.suggestedWeight} kg (${sugg.badge})`);
+      }
+    });
+
+    if (ns.Storage && typeof ns.Storage.saveState === 'function') {
+      ns.Storage.saveState();
+    }
+
+    const summary =
+      updatedCount > 0
+        ? `${updatedCount} série(s) ajustée(s) : ${appliedDetails.join(' • ')}`
+        : 'Aucune charge modifiée : les charges actuelles sont déjà alignées avec votre dernier RPE.';
+
+    return {
+      updatedCount,
+      summary
+    };
   }
 
   function buildLocalContextualReply(userQuestion, analysis, goalObj, levelObj) {
@@ -408,6 +753,9 @@ window.IronPulse = window.IronPulse || {};
     GEMINI_MODELS,
     analyzeTrainingData,
     askGeminiCoach,
+    askGeminiCoachStream,
+    computeSmartLoadSuggestions,
+    applySmartLoadsToActiveWorkout,
     testGeminiApiKey
   };
 })(window.IronPulse);

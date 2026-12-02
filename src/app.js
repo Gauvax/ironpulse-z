@@ -29,6 +29,8 @@ window.IronPulse = window.IronPulse || {};
     selectedChartMetric: 'best1RM', // 'best1RM' | 'maxWeight' | 'volume'
     aiLoading: false,
     aiCustomQuestion: '',
+    aiStreamingQuestion: '',
+    aiStreamingAnswer: '',
     geminiTesting: false,
     geminiTestResult: null,
     showApiKey: false,
@@ -1241,7 +1243,7 @@ window.IronPulse = window.IronPulse || {};
             </button>
           </div>
 
-          <div class="pt-2">
+          <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               onclick="IronPulse.App.openWarmupModal()"
               class="w-full py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-between transition ${
@@ -1250,8 +1252,16 @@ window.IronPulse = window.IronPulse || {};
                   : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'
               }"
             >
-              <span>${workout.warmupCompleted ? '✓ Échauffement Dynamique Validé' : '🔥 Échauffement Dynamique & Montée en Charge'}</span>
+              <span>${workout.warmupCompleted ? '✓ Échauffement Dynamique Validé' : '🔥 Échauffement Dynamique'}</span>
               <span class="text-[10px] font-black">${workout.warmupCompleted ? '+35 XP & +15 🪙 acquis' : '+35 XP & +15 🪙'}</span>
+            </button>
+            <button
+              type="button"
+              onclick="IronPulse.App.applySmartLoads()"
+              class="w-full py-2 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold flex items-center justify-between transition active:scale-[0.98]"
+            >
+              <span>⚡ Charges IA 1-clic</span>
+              <span class="text-[10px] font-bold text-indigo-300">Auto-RPE</span>
             </button>
           </div>
         </div>
@@ -1805,15 +1815,21 @@ window.IronPulse = window.IronPulse || {};
             ${
               ui.aiLoading
                 ? `
-                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2.5">
-                  <div class="flex items-center justify-between">
-                    <div class="skeleton-box h-3 w-32"></div>
-                    <div class="skeleton-box h-3 w-20"></div>
+                <div id="ai-stream-card" class="bg-slate-950/80 border border-indigo-500/40 rounded-xl p-3 space-y-2.5">
+                  <div class="flex items-center justify-between text-[10px] text-indigo-300 font-semibold gap-2">
+                    <span class="truncate">Demande : « ${escapeHtml(ui.aiStreamingQuestion || '')} »</span>
+                    <span class="text-emerald-400 font-bold shrink-0">⚡ Réponse en cours...</span>
                   </div>
-                  <div class="space-y-1.5 pt-1">
-                    <div class="skeleton-box h-3.5 w-full"></div>
-                    <div class="skeleton-box h-3.5 w-5/6"></div>
-                    <div class="skeleton-box h-3.5 w-3/4"></div>
+                  <div id="ai-stream-answer" class="pt-1 border-t border-slate-800/80">
+                    ${
+                      ui.aiStreamingAnswer
+                        ? renderSimpleMarkdown(ui.aiStreamingAnswer)
+                        : `<div class="space-y-1.5 pt-1">
+                             <div class="skeleton-box h-3.5 w-full"></div>
+                             <div class="skeleton-box h-3.5 w-5/6"></div>
+                             <div class="skeleton-box h-3.5 w-3/4"></div>
+                           </div>`
+                    }
                   </div>
                 </div>
               `
@@ -2090,6 +2106,24 @@ window.IronPulse = window.IronPulse || {};
               class="w-5 h-5 accent-emerald-500 rounded cursor-pointer"
             />
           </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <div>
+              <div class="text-xs font-bold text-white">🔋 Mode Éco 3D (30 FPS / Batterie)</div>
+              <div class="text-[11px] text-slate-400">Réduit la cadence 3D de 60 à 30 FPS pour préserver l'autonomie</div>
+            </div>
+            <button
+              type="button"
+              onclick="IronPulse.App.toggleEcoMode3D()"
+              class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold transition shrink-0 ${
+                ns.Hero3D && typeof ns.Hero3D.isEcoMode === 'function' && ns.Hero3D.isEcoMode()
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+              }"
+            >
+              ${ns.Hero3D && typeof ns.Hero3D.isEcoMode === 'function' && ns.Hero3D.isEcoMode() ? '🔋 Éco 30 FPS' : '⚡ Standard 60 FPS'}
+            </button>
+          </div>
         </div>
 
         <!-- Tutoriel Interactif & Visite Guidée -->
@@ -2227,7 +2261,7 @@ window.IronPulse = window.IronPulse || {};
           >
             ⚡ Charger le Profil Mehdi (AURA FIT — Rang B • 25 ans • 182 cm • 78.5 kg)
           </button>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button onclick="IronPulse.App.exportDataJson()" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 transition">
               ⬇ Export JSON
             </button>
@@ -2236,6 +2270,9 @@ window.IronPulse = window.IronPulse || {};
             </button>
             <button onclick="IronPulse.App.resetDemoData()" class="py-2.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-semibold text-rose-300 transition">
               ↺ Reset Visite
+            </button>
+            <button onclick="IronPulse.App.resetForNewUser()" class="py-2.5 px-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-[11px] font-bold text-cyan-200 transition">
+              🔄 Nouveau Profil
             </button>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
@@ -3138,6 +3175,9 @@ window.IronPulse = window.IronPulse || {};
               </div>
             </div>
           </div>
+
+          <!-- Raid Hebdomadaire & Hauts-Faits Métalliques -->
+          ${ns.RPG && typeof ns.RPG.renderAchievementsAndRaidHTML === 'function' ? ns.RPG.renderAchievementsAndRaidHTML(ns.Storage.getState(), hero) : ''}
 
           <!-- Attributs Biomécaniques du Chasseur -->
           <div class="bg-[#151C28] border border-slate-800 rounded-2xl p-4 space-y-3 shadow-md">
@@ -6248,20 +6288,59 @@ window.IronPulse = window.IronPulse || {};
       if (ui.aiLoading) return;
       ui.aiLoading = true;
       ui.aiCustomQuestion = '';
+      ui.aiStreamingQuestion = questionText;
+      ui.aiStreamingAnswer = '';
       render();
 
-      const res = await ns.AICoach.askGeminiCoach(questionText);
+      let res;
+      try {
+        if (ns.AICoach && typeof ns.AICoach.askGeminiCoachStream === 'function') {
+          res = await ns.AICoach.askGeminiCoachStream(questionText, (accumulatedText) => {
+            ui.aiStreamingAnswer = accumulatedText || '';
+            const streamBox = typeof document !== 'undefined' ? document.getElementById('ai-stream-answer') : null;
+            if (streamBox) {
+              streamBox.innerHTML = renderSimpleMarkdown(ui.aiStreamingAnswer);
+            }
+          });
+        } else {
+          res = await ns.AICoach.askGeminiCoach(questionText);
+        }
+      } catch (err) {
+        res = await ns.AICoach.askGeminiCoach(questionText);
+      }
+
       const state = ns.Storage.getState();
       state.aiConversationHistory.unshift({
         id: 'ai-' + Date.now(),
         question: questionText,
-        answer: res.text,
-        source: res.source,
-        errorNote: res.errorNote || null,
+        answer: (res && res.text) || ui.aiStreamingAnswer || 'Analyse indisponible pour le moment.',
+        source: (res && res.source) || 'local',
+        errorNote: (res && res.errorNote) || null,
         date: new Date().toISOString()
       });
       ns.Storage.saveState();
       ui.aiLoading = false;
+      ui.aiStreamingQuestion = '';
+      ui.aiStreamingAnswer = '';
+      render();
+    },
+
+    applySmartLoads() {
+      const state = ns.Storage.getState();
+      if (!state || !state.activeWorkout) {
+        showToast('Aucune séance active en cours.', 'error');
+        return;
+      }
+      if (!ns.AICoach || typeof ns.AICoach.applySmartLoadsToActiveWorkout !== 'function') {
+        showToast('Moteur de charges IA indisponible.', 'error');
+        return;
+      }
+      const res = ns.AICoach.applySmartLoadsToActiveWorkout(state);
+      const updated = res && Number(res.updatedCount) ? res.updatedCount : 0;
+      showToast(
+        (res && res.summary) || (updated > 0 ? `${updated} série(s) ajustée(s).` : 'Charges déjà optimales.'),
+        updated > 0 ? 'success' : undefined
+      );
       render();
     },
 
@@ -6325,6 +6404,39 @@ window.IronPulse = window.IronPulse || {};
       ui.onboardingOpen = true;
       ui.onboardingStep = 1;
       ui.guidedTourActive = false;
+      render();
+    },
+
+    resetForNewUser() {
+      if (typeof confirm === 'function' && !confirm('Créer un nouveau profil et réinitialiser les données locales ?')) {
+        return;
+      }
+      stopRestTimer();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('ironpulse_app_state_v1');
+        }
+      } catch (e) {
+        // Ignorer en environnement restreint
+      }
+      if (ns.Storage && typeof ns.Storage.resetToDemoData === 'function') {
+        ns.Storage.resetToDemoData();
+      }
+      ui.currentTab = 'home';
+      ui.onboardingOpen = true;
+      ui.onboardingStep = 1;
+      ui.guidedTourActive = false;
+      showToast('Nouveau profil prêt : configurez votre héros (Étape 1/5).', 'success');
+      render();
+    },
+
+    toggleEcoMode3D() {
+      if (!ns.Hero3D || typeof ns.Hero3D.toggleEcoMode !== 'function') {
+        showToast('Moteur 3D indisponible pour basculer le mode Éco.', 'error');
+        return;
+      }
+      const eco = ns.Hero3D.toggleEcoMode();
+      showToast(eco ? 'Mode Éco 3D activé (30 FPS).' : 'Mode Standard 3D activé (60 FPS).', 'success');
       render();
     },
 
@@ -6605,6 +6717,23 @@ window.IronPulse = window.IronPulse || {};
           render();
         }
       }
+    },
+
+    claimWeeklyRaid() {
+      if (!ns.RPG || typeof ns.RPG.claimWeeklyRaidReward !== 'function') {
+        showToast('Module Raid hebdomadaire indisponible.', 'error');
+        return;
+      }
+      const res = ns.RPG.claimWeeklyRaidReward();
+      if (res && res.success) {
+        if (ns.Hero3D && ns.Hero3D.triggerPowerBurst) {
+          ns.Hero3D.triggerPowerBurst();
+        }
+        showToast(res.message || 'Récompense hebdomadaire réclamée !', 'success');
+      } else {
+        showToast((res && res.message) || 'Impossible de réclamer la récompense pour le moment.', 'error');
+      }
+      render();
     },
 
     onImportBackupFile(event) {
